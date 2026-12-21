@@ -1,0 +1,145 @@
+/* doom_env.c - Nightmare Doom environment on the pure-C hs-doom core.
+ * Single instance per process (classic Doom globals). Reads player state
+ * straight from the core's globals; starts levels with G_DeferedInitNew. */
+#include "genesis_doom.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hs_doom.h"
+#include "doomstat.h"
+#include "d_player.h"
+#include "p_mobj.h"
+
+extern boolean advancedemo;
+extern void G_InitNew(skill_t skill, int episode, int map);
+
+static hs_doom_t *core;
+static int g_skill = 4; /* sk_nightmare */
+
+int gd_doom_open(const char *wad_path, int skill)
+{
+    hs_doom_config_t cfg;
+    core = (hs_doom_t *)calloc(1, sizeof(hs_doom_t));
+    if (!core) return -1;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.wad_path = wad_path;
+    cfg.zone_mb = 16;
+    cfg.quiet = 1;
+    if (skill < 1) skill = 1;
+    if (skill > 5) skill = 5;
+    g_skill = skill - 1; /* -skill 5 == sk_nightmare (4) */
+    if (hs_doom_init(core, &cfg) != 0) {
+        fprintf(stderr, "hs_doom_init failed: %s\n", core->error_msg);
+        return -1;
+    }
+    return 0;
+}
+
+void gd_doom_close(void)
+{
+    if (core) { hs_doom_shutdown(core); free(core); core = NULL; }
+}
+
+void gd_doom_tic(uint32_t pad)
+{
+    hs_doom_step_cpu_phase(core, pad, 0);
+    hs_doom_commit_phase(core);
+}
+
+static void read_state(gd_doom_state_t *o)
+{
+    const player_t *p = &players[consoleplayer];
+    memset(o, 0, sizeof(*o));
+    o->health = p->health;
+    o->armor = p->armorpoints;
+    o->ammo = p->ammo[0]; /* bullets (pistol/chaingun) */
+    o->kills = p->killcount;
+    o->totalkills = totalkills;
+    o->episode = gameepisode;
+    o->map = gamemap;
+    o->skill = (int)gameskill;
+    o->leveltime = leveltime;
+    o->gamestate = (int)gamestate;
+    o->playerstate = (int)p->playerstate;
+    o->dead = (p->playerstate == PST_DEAD || p->health <= 0) ? 1 : 0;
+    o->menuactive = core->slots[core->front_idx].menuactive;
+    o->damagecount = p->damagecount;
+}
+
+void gd_doom_state(gd_doom_state_t *out) { read_state(out); }
+
+/* Respawned players wait for the Use key in single player; press it when dead. */
+int gd_doom_reset(uint32_t episode_index)
+{
+    int t;
+    (void)episode_index;
+    advancedemo = false; /* stop the title/demo loop overriding the new game */
+    G_InitNew((skill_t)g_skill, 1, 1);
+    for (t = 0; t < 8; t++) gd_doom_tic(0);
+    for (t = 0; t < 140; t++) { gd_doom_tic(0); if (gamestate == GS_LEVEL && players[consoleplayer].mo && leveltime > 4) break; }
+    return gamestate == GS_LEVEL ? 0 : -1;
+}
+
+const uint8_t *gd_doom_pixels(void) { return core->slots[core->front_idx].pixels; }
+const uint32_t *gd_doom_palette(void) { return core->slots[core->front_idx].palette; }
+
+uint64_t gd_doom_video_hash(void)
+{
+    uint64_t v = 0, a = 0;
+    hs_doom_hash_state(core, &v, &a);
+    return v;
+}
+
+uint32_t gd_action_pad(int action)
+{
+    switch (action) {
+    case GD_FORWARD:  return HS_DOOM_BTN_UP | HS_DOOM_BTN_X;
+    case GD_BACK:     return HS_DOOM_BTN_DOWN;
+    case GD_TURN_L:   return HS_DOOM_BTN_LEFT;
+    case GD_TURN_R:   return HS_DOOM_BTN_RIGHT;
+    case GD_STRAFE_L: return HS_DOOM_BTN_L;
+    case GD_STRAFE_R: return HS_DOOM_BTN_R;
+    case GD_FIRE:     return HS_DOOM_BTN_A;
+    case GD_USE:      return HS_DOOM_BTN_B;
+    default:          return 0;
+    }
+}
+
+const char *gd_action_name(int action)
+{
+    static const char *const names[GD_NACTIONS] = {
+        "FORWARD", "BACK", "TURN_L", "TURN_R", "STRAFE_L", "STRAFE_R", "FIRE", "USE", "WAIT"};
+    return (action >= 0 && action < GD_NACTIONS) ? names[action] : "?";
+}
+
+void gd_tokens_from_frame(const uint8_t *pix, const uint32_t *pal, int32_t tok[GD_TOKENS])
+{
+    int gx, gy, x, y;
+    const int cw = 320 / GD_GRID_X;          /* 40 */
+    const int ch = 200 / GD_GRID_Y;          /* 50 */
+    for (gy = 0; gy < GD_GRID_Y; gy++) {
+        for (gx = 0; gx < GD_GRID_X; gx++) {
+            unsigned long sum = 0, n = 0;
+            /* sample every 2nd pixel in each direction: 20x25 samples per cell */
+            for (y = gy * ch; y < (gy + 1) * ch; y += 2) {
+                for (x = gx * cw; x < (gx + 1) * cw; x += 2) {
+                    uint32_t c = pal[pix[y * 320 + x]];
+                    unsigned r = (c >> 16) & 255u, g = (c >> 8) & 255u, b = c & 255u;
+                    sum += (r * 77u + g * 150u + b * 29u) >> 8;
+                    n++;
+                }
+            }
+            tok[gy * GD_GRID_X + gx] = (int32_t)((sum / n) >> 1); /* 0..127 */
+        }
+    }
+}
+
+int gd_doom_player_xy(int *x, int *y)
+{
+    const player_t *p = &players[consoleplayer];
+    if (!p->mo) { *x = 0; *y = 0; return -1; }
+    *x = p->mo->x; *y = p->mo->y;
+    return 0;
+}

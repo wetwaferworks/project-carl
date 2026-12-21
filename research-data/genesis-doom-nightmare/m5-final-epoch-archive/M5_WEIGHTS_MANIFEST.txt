@@ -1,0 +1,85 @@
+﻿M5 preserved files manifest
+Generated: 2026-12-19 18:01:02 ET (TheWorkstation local time)
+All files below remain in their original locations, unmodified. SHA-256 computed in place.
+
+== M5 weight files ==
+SHA-256 | bytes | last written (ET) | path
+EA775A54A28C825DB586FBE4BE883C12B17D6803520D295F1FACC39AA509A7EF | 2382913 | 2026-12-19 11:06:52 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\Baseline-A-ep35\genesis-doom-weights.gnck   (earlier baseline / non-M5 run, listed for completeness)
+736978C67AE3C6896EBF15D592C12E1600165C9F687ABFF8A4942EAC1C3BBAA2 | 2382913 | 2026-12-19 10:28:58 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs\verify-skill1-t10\genesis-doom-weights.gnck   (earlier baseline / non-M5 run, listed for completeness)
+3E1182DDAB53566CA76AFD3DAF0CE387D1620B6ED653DA902FA2A4A3310DCF5B | 2382913 | 2026-12-19 11:13:26 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m1_from_baseA\genesis-doom-weights.gnck   (earlier baseline / non-M5 run, listed for completeness)
+42F0BC98E015B45DD0C4E5AEDADD85F4D9FA7462C51482DD19CBFF385E250C93 | 2382913 | 2026-12-19 15:25:59 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\genesis-doom-weights.gnck
+AB66A073020867ECD4FC994D8968D5A5D915766C1593082EAD11CA669B038798 | 2382913 | 2026-12-19 15:40:06 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\genesis-doom-weights.gnck
+087C78B3299820D4BD06FE597AF7DD113DF7E3A7B3C0BD5A78DC365AB263B143 | 2382913 | 2026-12-19 18:00:20 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part3\genesis-doom-weights.gnck
+1880AB407A4C5349129916BDE9233593657E8FA967AC81F20C6142A18BE374B0 | 2382913 | 2026-12-19 14:16:17 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\genesis-doom-weights.gnck
+4E2D0FB3149C6DAECF6B86A447A16A18AECE0646488EA4A0DEFF19C9D66A591C | 2382913 | 2026-12-19 12:37:44 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_marine_m4_w4\genesis-doom-weights.gnck   (earlier baseline / non-M5 run, listed for completeness)
+EA775A54A28C825DB586FBE4BE883C12B17D6803520D295F1FACC39AA509A7EF | 2382913 | 2026-12-19 11:06:52 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_win\genesis-doom-weights.gnck   (earlier baseline / non-M5 run, listed for completeness)
+
+== M5 binaries ==
+760B524AA894118A1354ED04A166CD82A9206A8223BE42EBEAE2D7EAE3967F79 | 1544062 | 2026-12-19 14:21:27 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\hs_doom_genesis_m5.exe
+760B524AA894118A1354ED04A166CD82A9206A8223BE42EBEAE2D7EAE3967F79 | 1544062 | 2026-12-19 14:21:26 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\hs_doom_genesis_m5_2100tic_backup.exe
+
+== M5 run logs (originals) ==
+8A3E1AFDA34C9AA4F84E392711AEF1FFD44E3F9891B8A60A8249A3599C2B3C4D | 18152 | 2026-12-19 14:16:17 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\episodes.csv
+353FD384E69AA1C73EAE014A324ECA8940D20F4402C1C698E0E23D492C3BBC28 | 37837 | 2026-12-19 14:16:17 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\genesis-doom-journal.txt
+1880AB407A4C5349129916BDE9233593657E8FA967AC81F20C6142A18BE374B0 | 2382913 | 2026-12-19 14:16:17 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\genesis-doom-weights.gnck
+C953AA6B23AD9EC38F609C16DFAFBB538AFDE4AB4B5492FCFC98FE029FD44C4F | 112640 | 2026-12-19 14:16:52 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\launch.err
+F86C683E76557FC06838195F28AA55FDE219C06175BE7B381D6FE060032B3894 | 10520 | 2026-12-19 14:16:17 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_learning\launch.log
+90F70BB2EB9359DB8B02D437AE03F5E4AA82718C44E226417D3AC3D0C8E69A94 | 51322 | 2026-12-19 13:43:04 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_control_nolearn\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | 2026-12-19 13:26:24 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_control_nolearn\genesis-doom-journal.txt
+EBEABB6CC8604A33521B76BF5CB9187E4B88F9476266DAB6BC4D01646767C493 | 410880 | 2026-12-19 13:43:04 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_control_nolearn\launch.err
+D82935B1CC6636CD0619D761863D808F3634FC83C81BA9F440EC6870C7EE3740 | 27927 | 2026-12-19 13:43:04 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_control_nolearn\launch.log
+5ED417161DE7DCCFDBD80F6344AEED5884345C793F4C2F88352ED3E41671518E | 11578 | 2026-12-19 15:25:59 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\episodes.csv
+583F2B90840B7A8DD0C4F2E7DBE1E8C01F617EB9DB649C45A4190CB195C94A96 | 23266 | 2026-12-19 15:25:59 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\genesis-doom-journal.txt
+42F0BC98E015B45DD0C4E5AEDADD85F4D9FA7462C51482DD19CBFF385E250C93 | 2382913 | 2026-12-19 15:25:59 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\genesis-doom-weights.gnck
+49A5F5C711FBE69DF030B0290B275F48D69090AD0AA5CFE4411CA6CE2588BDC0 | 133499 | 2026-12-19 15:26:37 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\launch.err
+4C163D6502B9C397B0E6E4F6C16316A027022163883EB7CC88D1905111238AD2 | 7178 | 2026-12-19 15:25:59 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning\launch.log
+4DBE95D376197A50E64997A6F13247CFDD7EAD44C3448D5178104501D6603ED2 | 51577 | 2026-12-19 14:53:46 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_nolearn\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | 2026-12-19 14:21:52 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_nolearn\genesis-doom-journal.txt
+16131506DA624B8FA775CBF17CF22F2E1852846A0CF18D1FE9273C123D25DC03 | 571315 | 2026-12-19 14:53:46 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_nolearn\launch.err
+2CE0BB65BBBB21FF87CF75C2C1FACA83872F411AEB72D47EE71B52E41B75D2C2 | 28024 | 2026-12-19 14:53:46 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_nolearn\launch.log
+5FF642F595098D7DC62957006DCC0A0F1321150CDDA0F189094B0527C36E31D3 | 2736 | 2026-12-19 15:40:06 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\episodes.csv
+14B71557EBCE3FCBE459FE9EB28A611DE2B4DB713A6D0E7BF59E3DB27A432704 | 4302 | 2026-12-19 15:40:06 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\genesis-doom-journal.txt
+AB66A073020867ECD4FC994D8968D5A5D915766C1593082EAD11CA669B038798 | 2382913 | 2026-12-19 15:40:06 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\genesis-doom-weights.gnck
+365965E51B53BDC3C5DC567B6F4AAA3D59F9460DAE3AF5B9A5BA34CAA051313F | 36055 | 2026-12-19 15:42:27 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\launch.err
+B9475F8702DE86E344731E2F0159B1DA07FE036D393A75D010DFE99457D9E518 | 2576 | 2026-12-19 15:40:06 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part2\launch.log
+BCCB61CBDADDE3FECA8019515AB288C6C32E363D324DD69B0F54E94AFCADCF7B | 22112 | 2026-12-19 15:42:15 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part2\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | 2026-12-19 15:28:15 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part2\genesis-doom-journal.txt
+0C9E3619F4C887F75D86E27E62BE3DF4404C79DA1C399BFEA0927794572CFDF0 | 229325 | 2026-12-19 15:42:26 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part2\launch.err
+21EA08A3E0E020E2F825E48B5DBC4687F78C9567A60ED6AE9B66633F71F773AE | 12468 | 2026-12-19 15:42:15 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part2\launch.log
+DC2D41D1E96DEF7B63EF61C89322C24A56188662D8BDB315DBB236F3122CDF36 | 23871 | 2026-12-19 18:00:21 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part3\episodes.csv
+C264A2580953FED9A3E140D0DDC9F54BF78C4CA98391091114A68E4E6A24D546 | 49166 | 2026-12-19 18:00:20 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part3\genesis-doom-journal.txt
+087C78B3299820D4BD06FE597AF7DD113DF7E3A7B3C0BD5A78DC365AB263B143 | 2382913 | 2026-12-19 18:00:20 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_learning_part3\genesis-doom-weights.gnck
+AB9751D2F50B7DC515623BC94046EADD029E061084F9260FCD2080AD6AEEC6E3 | 132291 | 2026-12-19 17:05:35 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part3\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | 2026-12-19 15:43:11 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m5_2min_control_part3\genesis-doom-journal.txt
+
+== Archived copies in this folder ==
+4DBE95D376197A50E64997A6F13247CFDD7EAD44C3448D5178104501D6603ED2 | 51577 | runs_m5_2min_control_nolearn\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | runs_m5_2min_control_nolearn\genesis-doom-journal.txt
+16131506DA624B8FA775CBF17CF22F2E1852846A0CF18D1FE9273C123D25DC03 | 571315 | runs_m5_2min_control_nolearn\launch.err
+2CE0BB65BBBB21FF87CF75C2C1FACA83872F411AEB72D47EE71B52E41B75D2C2 | 28024 | runs_m5_2min_control_nolearn\launch.log
+BCCB61CBDADDE3FECA8019515AB288C6C32E363D324DD69B0F54E94AFCADCF7B | 22112 | runs_m5_2min_control_part2\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | runs_m5_2min_control_part2\genesis-doom-journal.txt
+0C9E3619F4C887F75D86E27E62BE3DF4404C79DA1C399BFEA0927794572CFDF0 | 229325 | runs_m5_2min_control_part2\launch.err
+21EA08A3E0E020E2F825E48B5DBC4687F78C9567A60ED6AE9B66633F71F773AE | 12468 | runs_m5_2min_control_part2\launch.log
+AB9751D2F50B7DC515623BC94046EADD029E061084F9260FCD2080AD6AEEC6E3 | 132291 | runs_m5_2min_control_part3\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | runs_m5_2min_control_part3\genesis-doom-journal.txt
+5ED417161DE7DCCFDBD80F6344AEED5884345C793F4C2F88352ED3E41671518E | 11578 | runs_m5_2min_learning\episodes.csv
+583F2B90840B7A8DD0C4F2E7DBE1E8C01F617EB9DB649C45A4190CB195C94A96 | 23266 | runs_m5_2min_learning\genesis-doom-journal.txt
+49A5F5C711FBE69DF030B0290B275F48D69090AD0AA5CFE4411CA6CE2588BDC0 | 133499 | runs_m5_2min_learning\launch.err
+4C163D6502B9C397B0E6E4F6C16316A027022163883EB7CC88D1905111238AD2 | 7178 | runs_m5_2min_learning\launch.log
+5FF642F595098D7DC62957006DCC0A0F1321150CDDA0F189094B0527C36E31D3 | 2736 | runs_m5_2min_learning_part2\episodes.csv
+14B71557EBCE3FCBE459FE9EB28A611DE2B4DB713A6D0E7BF59E3DB27A432704 | 4302 | runs_m5_2min_learning_part2\genesis-doom-journal.txt
+365965E51B53BDC3C5DC567B6F4AAA3D59F9460DAE3AF5B9A5BA34CAA051313F | 36055 | runs_m5_2min_learning_part2\launch.err
+B9475F8702DE86E344731E2F0159B1DA07FE036D393A75D010DFE99457D9E518 | 2576 | runs_m5_2min_learning_part2\launch.log
+DC2D41D1E96DEF7B63EF61C89322C24A56188662D8BDB315DBB236F3122CDF36 | 23871 | runs_m5_2min_learning_part3\episodes.csv
+C264A2580953FED9A3E140D0DDC9F54BF78C4CA98391091114A68E4E6A24D546 | 49166 | runs_m5_2min_learning_part3\genesis-doom-journal.txt
+90F70BB2EB9359DB8B02D437AE03F5E4AA82718C44E226417D3AC3D0C8E69A94 | 51322 | runs_m5_control_nolearn\episodes.csv
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | runs_m5_control_nolearn\genesis-doom-journal.txt
+EBEABB6CC8604A33521B76BF5CB9187E4B88F9476266DAB6BC4D01646767C493 | 410880 | runs_m5_control_nolearn\launch.err
+D82935B1CC6636CD0619D761863D808F3634FC83C81BA9F440EC6870C7EE3740 | 27927 | runs_m5_control_nolearn\launch.log
+8A3E1AFDA34C9AA4F84E392711AEF1FFD44E3F9891B8A60A8249A3599C2B3C4D | 18152 | runs_m5_learning\episodes.csv
+353FD384E69AA1C73EAE014A324ECA8940D20F4402C1C698E0E23D492C3BBC28 | 37837 | runs_m5_learning\genesis-doom-journal.txt
+C953AA6B23AD9EC38F609C16DFAFBB538AFDE4AB4B5492FCFC98FE029FD44C4F | 112640 | runs_m5_learning\launch.err
+F86C683E76557FC06838195F28AA55FDE219C06175BE7B381D6FE060032B3894 | 10520 | runs_m5_learning\launch.log
+
+Note: the weights_sha256 column inside episodes.csv is the model digest recorded by the learner, not the SHA-256 of the .gnck file on disk.

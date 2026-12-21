@@ -1,0 +1,49 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                          ].....
+InitTextures
+InitFlats............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Project CARL M8 (m4+w4, m6_flags=0x7f, schema=v6): wad C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD, skill 1 (I'M TOO YOUNG TO DIE), threads 1, episodes 10, learn 0, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+loaded weights: C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m8_genesis_learning_v2\genesis-doom-weights.gnck (digest dd2f127a278074d7)
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 10 tics
+hand-hold watch: loaded 5115 steps in 6 episode(s) from C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\handhold_demos\jd_e1m1_m8_20261220.hh; processing 6 episode(s), dream lr 0.020000
+hand-hold watch ep 1/6: watched 1720 steps (recorded episode 1), CARL agreed with the human on 3.8% of steps, reward 59.80
+hand-hold watch ep 1/6: 1720 steps -> dream SKIP (NO-LEARN TWIN), gate 0.000->0.000, heldout n/a, wL2 0.000000, review 0 steps in 0 windows, candidate C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\head_to_head_32seed_20261220\arm_A_incumbent_agree/cand_ep1.gnck
+hand-hold watch ep 2/6: watched 1163 steps (recorded episode 2), CARL agreed with the human on 4.1% of steps, reward 65.09
+hand-hold watch ep 2/6: 1163 steps -> dream SKIP (NO-LEARN TWIN), gate 0.000->0.000, heldout n/a, wL2 0.000000, review 0 steps in 0 windows, candidate C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\head_to_head_32seed_20261220\arm_A_incumbent_agree/cand_ep2.gnck
+hand-hold watch ep 3/6: watched 210 steps (recorded episode 3), CARL agreed with the human on 5.7% of steps, reward 56.89
+hand-hold watch ep 3/6: 210 steps -> dream SKIP (NO-LEARN TWIN), gate 0.000->0.000, heldout n/a, wL2 0.000000, review 0 steps in 0 windows, candidate C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\head_to_head_32seed_20261220\arm_A_incumbent_agree/cand_ep3.gnck
+hand-hold watch ep 4/6: watched 1082 steps (recorded episode 4), CARL agreed with the human on 3.2% of steps, reward 59.90
+hand-hold watch ep 4/6: 1082 steps -> dream SKIP (NO-LEARN TWIN), gate 0.000->0.000, heldout n/a, wL2 0.000000, review 0 steps in 0 windows, candidate C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\head_to_head_32seed_20261220\arm_A_incumbent_agree/cand_ep4.gnck
+hand-hold watch ep 5/6: watched 924 steps (recorded episode 5), CARL agreed with the human on 5.8% of steps, reward 61.97
+hand-hold watch ep 5/6: 924 steps -> dream SKIP (NO-LEARN TWIN), gate 0.000->0.000, heldout n/a, wL2 0.000000, review 0 steps in 0 windows, candidate C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\head_to_head_32seed_20261220\arm_A_incumbent_agree/cand_ep5.gnck
+hand-hold watch: skipping episode 6 (16 steps < 32 min)
+--- hand-hold watch summary ---
+episodes watched: 5 of 6 (skipped 1 short), steps watched: 5099, dreams: 5, KEEP 0, ROLLBACK 0, candidates saved 0
+final weights digest: dd2f127a278074d7871662295aba06060a7c77c9cc5e542f1915b133a2ec8385

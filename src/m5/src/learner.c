@@ -1,0 +1,775 @@
+/* learner.c - Project Marine M5 learner on Mjolnir Genesis.
+ *
+ * M5.1 Evaluation Integrity:
+ * - Stale cached_parent_comp removed completely.
+ * - Parent and candidate are evaluated contemporaneously on matched seed sets,
+ *   asserting 100% initial-state digest parity per seed.
+ * - Supports configurable eps_comp (default 0.05) and greedy/stochastic eval.
+ *
+ * M5.4 Telemetry & Rollback State Classification:
+ * - Rollback-managed training state (restored byte-for-byte on ROLLBACK/ABORT):
+ *     * Model weights (L->m - never mutated in-place; cand freed on rollback)
+ *     * M3 running baseline (has_baseline, return_baseline, return_std, return_count)
+ * - Persistent experience state (intentionally preserved across rollbacks):
+ *     * Replay buffer (L->eps[], L->ep_head, L->ep_count)
+ *     * Exploration RNG (L->rng)
+ * - rolling_ep_comp tracks actual gameplay ep_comp EMA strictly and is never
+ *   blended with parent_eval_comp on rollback. */
+#include "genesis_doom.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "genesis/gen_genesis.h"
+#include "genesis/gen_journal.h"
+#include "gen_internal.h"
+#include "pchie_c/pet_emotion_probe.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#include <direct.h>
+#define gd_mkdir(p) _mkdir(p)
+#else
+#include <pthread.h>
+#include <sys/stat.h>
+#define gd_mkdir(p) mkdir(p, 0755)
+#endif
+
+#define GD_REPLAY_EPISODES 6
+#define GD_BATCH_MAX 96
+#define GD_GAMMA 0.97f
+#define GD_LR 0.02f
+
+typedef struct {
+    int32_t tok[GD_TOKENS];
+    int32_t tokR[GD_TOKENS];
+    int action;
+    uint32_t goal_id;
+    float hemi_conf;
+    float imm_reward;
+    float ret;
+    float adv;
+    uint8_t goal_done;
+    uint8_t terminal;
+} gd_dec_t;
+
+typedef struct { gd_dec_t *d; int n; float total; } gd_ep_t;
+
+struct gd_learner {
+    gen_model *m;
+    gen_config cfg;
+    gen_policy pol;
+    gen_trace *trace;
+    gen_journal *journal;
+    char save_dir[512], journal_path[600], ckpt_path[600];
+    int threads;
+    gen_rng rng;              /* Persistent experience state */
+    gd_arm_t arm;
+    wander_arm_t warm;
+    float temp;
+    float eps_comp;
+    gd_comp_eval_fn eval_fn;
+    void *eval_ctx;
+
+    gd_ep_t eps[GD_REPLAY_EPISODES]; /* Persistent experience state */
+    int ep_head, ep_count;
+    gd_dec_t *cur; int cur_n;
+    int dreams, keeps, rollbacks, aborts, steps;
+    float last_pre, last_post;
+    float loss_hist[64]; int loss_n;
+    float rew_hist[64]; int rew_n;
+    const char *last_outcome;
+    float prev_stability;
+    double train_secs;
+    int learn_enabled;
+    const char *dream_reason;
+
+    /* Rollback-managed M3 running baseline state */
+    int has_baseline;
+    float return_baseline;
+    float return_std;
+    uint32_t return_count;
+
+    /* M5.4 separated competency telemetry (zero stale parent cache) */
+    float ep_comp;
+    float rolling_ep_comp;
+    int ep_comp_count;
+    float parent_eval_comp;
+    float cand_eval_comp;
+    float eval_delta;
+    int eval_digest_mismatches;
+
+    /* parallel scratch: one gradient slot per example (zero mutexes) */
+    float *slot[GD_BATCH_MAX][GEN_FAM_COUNT];
+    float slot_loss[GD_BATCH_MAX];
+};
+
+static double now_s(void)
+{
+#ifdef _WIN32
+    return (double)GetTickCount64() / 1000.0;
+#else
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+#endif
+}
+
+static float clampf(float x) { return x < 0.f ? 0.f : (x > 1.f ? 1.f : x); }
+static float clamp_rng(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+/* ---- static-range parallel for, zero mutexes ---- */
+typedef void (*par_fn)(void *ctx, int i);
+typedef struct { par_fn fn; void *ctx; int lo, hi; } par_part;
+
+#ifdef _WIN32
+static DWORD WINAPI par_main(LPVOID p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) q->fn(q->ctx, i); return 0; }
+#else
+static void *par_main(void *p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) q->fn(q->ctx, i); return NULL; }
+#endif
+
+static void par_for(int n, int threads, par_fn fn, void *ctx)
+{
+    par_part parts[GD_THREADS_MAX];
+    int t;
+    if (threads > GD_THREADS_MAX) threads = GD_THREADS_MAX;
+    if (threads > n) threads = n;
+    if (threads <= 1 || n <= 1) { for (int i = 0; i < n; i++) fn(ctx, i); return; }
+    for (t = 0; t < threads; t++) {
+        parts[t].fn = fn; parts[t].ctx = ctx;
+        parts[t].lo = (int)((long long)n * t / threads);
+        parts[t].hi = (int)((long long)n * (t + 1) / threads);
+    }
+#ifdef _WIN32
+    HANDLE h[GD_THREADS_MAX];
+    for (t = 1; t < threads; t++) {
+        h[t] = CreateThread(NULL, 0, par_main, &parts[t], 0, NULL);
+        if (!h[t]) { for (int i = parts[t].lo; i < parts[t].hi; i++) fn(ctx, i); h[t] = NULL; }
+    }
+    par_main(&parts[0]);
+    for (t = 1; t < threads; t++) if (h[t]) { WaitForSingleObject(h[t], INFINITE); CloseHandle(h[t]); }
+#else
+    pthread_t h[GD_THREADS_MAX];
+    int ok[GD_THREADS_MAX];
+    for (t = 1; t < threads; t++) ok[t] = pthread_create(&h[t], NULL, par_main, &parts[t]) == 0;
+    par_main(&parts[0]);
+    for (t = 1; t < threads; t++) {
+        if (ok[t]) pthread_join(h[t], NULL);
+        else for (int i = parts[t].lo; i < parts[t].hi; i++) fn(ctx, i);
+    }
+#endif
+}
+
+static void utc_now(char out[32])
+{
+    time_t t = time(NULL);
+    struct tm g;
+#ifdef _WIN32
+    gmtime_s(&g, &t);
+#else
+    gmtime_r(&t, &g);
+#endif
+    strftime(out, 32, "%Y-%m-%dT%H:%M:%SZ", &g);
+}
+
+const char *gd_arm_name(gd_arm_t arm)
+{
+    static const char *const names[5] = { "m0", "m1", "m2", "m3", "m4" };
+    return (arm >= 0 && arm < 5) ? names[arm] : "m4";
+}
+
+gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed)
+{
+    gd_learner_t *L = (gd_learner_t *)calloc(1, sizeof(*L));
+    if (!L) return NULL;
+    snprintf(L->save_dir, sizeof L->save_dir, "%s", save_dir);
+    gd_mkdir(save_dir);
+    snprintf(L->journal_path, sizeof L->journal_path, "%s/genesis-doom-journal.txt", save_dir);
+    snprintf(L->ckpt_path, sizeof L->ckpt_path, "%s/genesis-doom-weights.gnck", save_dir);
+    L->threads = threads < 1 ? 1 : threads;
+    L->arm = GD_ARM_M4;
+    L->warm = WANDER_ARM_W4;
+    L->temp = 1.0f;
+    L->eps_comp = 0.05f;
+    L->m = gen_model_create();
+    if (!L->m) { free(L); return NULL; }
+    gen_rng_seed(&L->rng, seed);
+    gen_model_init(L->m, &L->rng);
+    gen_config_init(&L->cfg);
+    memset(&L->pol, 0, sizeof L->pol);
+    L->pol.freeze_config = GEN_CFG_F2;
+    for (int f = 0; f < GEN_FAM_COUNT; f++) L->pol.lr[f] = GD_LR;
+    L->pol.eps_tol = 0.0f;
+    L->pol.grad_norm_bound = 0.0f;
+    L->pol.policy_id = "project-marine-m5-dream";
+    L->pol.external = 1;
+    gen_policy_derive(&L->pol, &L->cfg);
+    L->trace = gen_trace_create();
+    L->journal = gen_journal_open(L->journal_path);
+    L->cur = (gd_dec_t *)calloc(GD_MAX_EP_DECISIONS, sizeof(gd_dec_t));
+    for (int i = 0; i < GD_REPLAY_EPISODES; i++)
+        L->eps[i].d = (gd_dec_t *)calloc(GD_MAX_EP_DECISIONS, sizeof(gd_dec_t));
+    for (int i = 0; i < GD_BATCH_MAX; i++)
+        for (int f = 0; f < GEN_FAM_COUNT; f++)
+            L->slot[i][f] = (float *)calloc(gen_model_family_count(f), sizeof(float));
+    L->last_outcome = "-";
+    L->learn_enabled = 1;
+    L->dream_reason = "-";
+    L->return_std = 1.0f;
+    return L;
+}
+
+void gd_learner_configure(gd_learner_t *L, gd_arm_t arm, wander_arm_t warm, float temp)
+{
+    L->arm = arm;
+    L->warm = warm;
+    L->temp = temp > 0.05f ? temp : 1.0f;
+}
+
+void gd_learner_set_eps_comp(gd_learner_t *L, float eps_comp)
+{
+    L->eps_comp = eps_comp >= 0.0f ? eps_comp : 0.05f;
+}
+
+void gd_learner_set_eval(gd_learner_t *L, gd_comp_eval_fn fn, void *ctx)
+{
+    L->eval_fn = fn;
+    L->eval_ctx = ctx;
+}
+
+int gd_learner_load_weights(gd_learner_t *L, const char *path)
+{
+    size_t extra_len = 0;
+    return gen_checkpoint_load(L->m, NULL, 0, &extra_len, path);
+}
+
+void gd_learner_set_learn(gd_learner_t *L, int enabled) { L->learn_enabled = enabled; }
+const char *gd_learner_dream_reason(gd_learner_t *L) { return L->dream_reason; }
+
+const void *gd_learner_model_handle(const gd_learner_t *L) { return L ? (const void *)L->m : NULL; }
+
+void gd_learner_baseline_state(const gd_learner_t *L, int *has_base, float *mean, float *std, uint32_t *count)
+{
+    if (!L) return;
+    if (has_base) *has_base = L->has_baseline;
+    if (mean) *mean = L->return_baseline;
+    if (std) *std = L->return_std;
+    if (count) *count = L->return_count;
+}
+
+void gd_learner_free(gd_learner_t *L)
+{
+    if (!L) return;
+    if (L->journal) gen_journal_close(L->journal);
+    gen_model_free(L->m);
+    gen_trace_free(L->trace);
+    free(L->cur);
+    for (int i = 0; i < GD_REPLAY_EPISODES; i++) free(L->eps[i].d);
+    for (int i = 0; i < GD_BATCH_MAX; i++)
+        for (int f = 0; f < GEN_FAM_COUNT; f++) free(L->slot[i][f]);
+    free(L);
+}
+
+static void build_right_tokens(gd_arm_t arm, const int32_t tok[GD_TOKENS], int32_t tokR[GD_TOKENS])
+{
+    if (arm >= GD_ARM_M2) {
+        for (int i = 0; i < 27; i++) tokR[i] = tok[26 - i];
+        for (int i = 27; i < GD_TOKENS; i++) tokR[i] = tok[i];
+    } else {
+        for (int i = 0; i < GD_TOKENS; i++) tokR[i] = tok[GD_TOKENS - 1 - i];
+    }
+}
+
+static void make_example(const gd_dec_t *d, gen_example *ex)
+{
+    ex->x = d->tok; ex->T = GD_TOKENS; ex->xL = d->tok; ex->xR = d->tokR; ex->target = d->action;
+}
+
+static const int CAT_POS[] = {18, 23, 25, 26, 29, 33};
+static const int CAT_NEG[] = {4, 5, 13, 19, 21, 28};
+static const int CAT_NEU[] = {8, 9, 10, 22};
+
+static void fill_affect(gd_learner_t *L, gd_status_t *st)
+{
+    double lp[34]; uint32_t ids[34];
+    double w[34]; double z = 0.0, mass;
+    float v = 2.0f * st->idx_reward - 1.0f;
+    float conf = st->confidence;
+    float agree = st->hemi_agree;
+    mass = 0.05 + 0.90 * (double)conf;
+    for (int c = 0; c < 34; c++) w[c] = 0.0;
+    for (int k = 0; k < 6; k++) w[CAT_POS[k]] = v > 0 ? 0.2 + v : 0.05;
+    for (int k = 0; k < 6; k++) w[CAT_NEG[k]] = v < 0 ? 0.2 - v : 0.05;
+    for (int k = 0; k < 4; k++) w[CAT_NEU[k]] = 0.3 * (1.0 - fabs(v)) + 0.05;
+    w[9] += 0.5 * st->stability;
+    for (int c = 0; c < 34; c++) z += w[c];
+    for (int c = 0; c < 34; c++) {
+        double p = z > 0 ? mass * w[c] / z : 0.0;
+        lp[c] = p > 0 ? log(p) : -INFINITY;
+        ids[c] = (uint32_t)c;
+    }
+    pchie_pet_emotion_probe_result pr;
+    memset(&pr, 0, sizeof pr);
+    if (pchie_pet_emotion_probe(lp, ids, &pr)) {
+        st->probe_determined = pr.determined;
+        st->probe_coverage = pr.coverage;
+        st->probe_top = pr.top;
+        memcpy(st->probe_rel, pr.relative_affinity, 34);
+        memcpy(st->probe_abs, pr.absolute_probability, 34);
+    }
+    st->stability = 0.35f * conf + 0.25f * (agree > 0 ? agree : 0) + 0.25f * st->idx_calm + 0.15f * st->idx_reward;
+    st->stability_trend = st->stability - L->prev_stability;
+    L->prev_stability = st->stability;
+    if (st->doom.dead) st->affect = "DOWN (dead)";
+    else if (st->doom.health < 30 || st->doom.damagecount > 0) st->affect = v < 0 ? "STRAINED" : "HURT";
+    else if (v > 0.25f && conf > 0.3f) st->affect = "ENGAGED";
+    else if (st->stability > 0.6f) st->affect = "STEADY";
+    else st->affect = "UNCERTAIN";
+}
+
+int gd_learner_act_model(gd_learner_t *L, const void *model_handle, const int32_t tok[GD_TOKENS])
+{
+    const gen_model *m = (const gen_model *)model_handle;
+    gd_dec_t d; gen_example ex; gen_forward_result res;
+    int best = 0;
+    float mx = -1e30f;
+    memcpy(d.tok, tok, sizeof d.tok);
+    build_right_tokens(L->arm, tok, d.tokR);
+    d.action = 0;
+    make_example(&d, &ex);
+    gen_forward(m, &L->cfg, &ex, &res, NULL, NULL, NULL);
+    for (int a = 0; a < GD_NACTIONS; a++) {
+        if (res.logits[a] > mx) { mx = res.logits[a]; best = a; }
+    }
+    return best;
+}
+
+static uint64_t eval_splitmix64(uint64_t *state)
+{
+    uint64_t z = (*state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+int gd_learner_act_model_stochastic(gd_learner_t *L, const void *model_handle,
+                                    const int32_t tok[GD_TOKENS], float eps, uint64_t *rng_state)
+{
+    int best = gd_learner_act_model(L, model_handle, tok);
+    if (eps <= 0.0f || !rng_state) return best;
+    double u = (double)(eval_splitmix64(rng_state) >> 11) * (1.0 / 9007199254740992.0);
+    if (u < (double)eps) {
+        return (int)(eval_splitmix64(rng_state) % (uint64_t)GD_NACTIONS);
+    }
+    return best;
+}
+
+int gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *st, int explore)
+{
+    gd_dec_t d; gen_example ex; gen_forward_result res;
+    float mx = -1e30f, sum = 0.f;
+    float eff_temp = L->temp;
+    int best = 0;
+    if (L->warm == WANDER_ARM_W1) eff_temp *= 1.35f;
+    memcpy(d.tok, tok, sizeof d.tok);
+    build_right_tokens(L->arm, tok, d.tokR);
+    d.action = 0;
+    make_example(&d, &ex);
+    gen_forward(L->m, &L->cfg, &ex, &res, NULL, NULL, NULL);
+    gen_trace_forward(L->m, &L->cfg, &ex, L->trace);
+    for (int a = 0; a < GD_NACTIONS; a++) if (res.logits[a] > mx) mx = res.logits[a];
+    for (int a = 0; a < GD_NACTIONS; a++) {
+        st->probs[a] = expf((res.logits[a] - mx) / eff_temp);
+        sum += st->probs[a];
+    }
+    for (int a = 0; a < GD_NACTIONS; a++) { st->probs[a] /= sum; if (st->probs[a] > st->probs[best]) best = a; }
+
+    float entropy = 0.0f;
+    for (int a = 0; a < GD_NACTIONS; a++) {
+        if (st->probs[a] > 1e-6f) entropy -= st->probs[a] * logf(st->probs[a]);
+    }
+    float sample_p[GD_NACTIONS];
+    memcpy(sample_p, st->probs, sizeof sample_p);
+    if (explore && L->arm >= GD_ARM_M3 && entropy < 0.35f) {
+        float s2 = 0.f, t2 = eff_temp * 1.45f;
+        for (int a = 0; a < GD_NACTIONS; a++) { sample_p[a] = expf((res.logits[a] - mx) / t2); s2 += sample_p[a]; }
+        for (int a = 0; a < GD_NACTIONS; a++) sample_p[a] /= s2;
+    }
+
+    st->action = best;
+    st->confidence = st->probs[best];
+    if (explore) {
+        float base_eps = (L->warm == WANDER_ARM_W1) ? 0.75f : 0.45f;
+        float eps = base_eps / (1.0f + 0.15f * (float)L->dreams);
+        if (L->arm >= GD_ARM_M3 && entropy < 0.35f && eps < 0.15f) eps = 0.15f;
+        float u = gen_rng_uniform(&L->rng);
+        if (u < eps) st->action = (int)(gen_rng_uniform(&L->rng) * GD_NACTIONS) % GD_NACTIONS;
+        else {
+            float r = gen_rng_uniform(&L->rng), acc = 0;
+            for (int a = 0; a < GD_NACTIONS; a++) { acc += sample_p[a]; if (r <= acc) { st->action = a; break; } }
+        }
+    }
+    {
+        double dot = 0, na = 0, nb = 0;
+        for (int b = 0; b < GEN_NB; b++)
+            for (int k = 0; k < GEN_D; k++) {
+                double l = L->trace->v[GEN_CYCLES - 1][0][b][k], r = L->trace->v[GEN_CYCLES - 1][1][b][k];
+                dot += l * r; na += l * l; nb += r * r;
+            }
+        st->hemi_agree = (na > 0 && nb > 0) ? (float)(dot / sqrt(na * nb)) : 0.f;
+    }
+    st->idx_conf = st->confidence;
+    st->idx_agree = clampf(0.5f + 0.5f * st->hemi_agree);
+    st->step = L->steps;
+    L->steps++;
+    return st->action;
+}
+
+void gd_learner_record_full(gd_learner_t *L, const int32_t tok[GD_TOKENS], int action,
+                            uint32_t goal_id, float hemi_conf, float imm_reward,
+                            int goal_done, int terminal)
+{
+    if (L->cur_n >= GD_MAX_EP_DECISIONS) return;
+    gd_dec_t *d = &L->cur[L->cur_n++];
+    memcpy(d->tok, tok, sizeof d->tok);
+    build_right_tokens(L->arm, tok, d->tokR);
+    d->action = action;
+    d->goal_id = goal_id;
+    d->hemi_conf = hemi_conf;
+    d->imm_reward = imm_reward;
+    d->ret = imm_reward;
+    d->adv = 0.0f;
+    d->goal_done = (uint8_t)(goal_done ? 1 : 0);
+    d->terminal = (uint8_t)(terminal ? 1 : 0);
+}
+
+static void push_hist(float *h, int *n, float v)
+{
+    if (*n < 64) h[(*n)++] = v;
+    else { memmove(h, h + 1, 63 * sizeof(float)); h[63] = v; }
+}
+
+typedef struct { gd_learner_t *L; const gen_example *b; } grad_ctx;
+static void grad_one(void *c, int i)
+{
+    grad_ctx *g = (grad_ctx *)c;
+    gd_learner_t *L = g->L;
+    L->slot_loss[i] = gen_batch_grad(L->m, &L->cfg, &g->b[i], 1, L->slot[i]);
+}
+typedef struct { gd_learner_t *L; const gen_example *b; const gen_model *m; } loss_ctx;
+static void loss_one(void *c, int i)
+{
+    loss_ctx *g = (loss_ctx *)c;
+    gen_forward_result r;
+    gen_forward(g->m, &g->L->cfg, &g->b[i], &r, NULL, NULL, NULL);
+    g->L->slot_loss[i] = r.loss;
+}
+
+static float threaded_batch_loss(gd_learner_t *L, const gen_model *m, const gen_example *b, int n)
+{
+    loss_ctx g = {L, b, m};
+    double s = 0;
+    par_for(n, L->threads, loss_one, &g);
+    for (int i = 0; i < n; i++) s += L->slot_loss[i];
+    return (float)(s / n);
+}
+
+static int run_dream(gd_learner_t *L, const gen_example *tr, const float *tr_w, int ntr,
+                     const gen_example *va, int nva)
+{
+    char txn[48], when[32], startd[65], candd[65];
+    float *grads[GEN_FAM_COUNT];
+    gen_model *cand;
+    float vstart, vpost, tloss = 0;
+    int accepted = 0;
+    int use_m4_gate = (L->arm == GD_ARM_M4 && L->eval_fn != NULL);
+
+    L->dreams++;
+    snprintf(txn, sizeof txn, "marine-m5-dream-%04d", L->dreams);
+    utc_now(when);
+
+    if (L->threads <= 1 && L->arm < GD_ARM_M3 && !use_m4_gate) {
+        gen_learn_result r;
+        gen_learn(L->m, &L->cfg, &L->pol, tr, (size_t)ntr, va, (size_t)nva, L->journal, txn, &r);
+        L->last_pre = r.loss_val_start; L->last_post = r.loss_post;
+        L->dream_reason = r.final_state == GEN_LS_ACCEPTED ? "VAL LOSS NOT WORSE" : "VAL LOSS WORSE";
+        if (r.final_state == GEN_LS_ACCEPTED) { L->keeps++; L->last_outcome = "KEEP"; return 1; }
+        if (r.final_state == GEN_LS_ROLLED_BACK) { L->rollbacks++; L->last_outcome = "ROLLBACK"; return 0; }
+        L->aborts++; L->last_outcome = "ABORT"; return -1;
+    }
+
+    gen_model_digest(L->m, -1, startd);
+    for (int f = 0; f < GEN_FAM_COUNT; f++) grads[f] = (float *)calloc(gen_model_family_count(f), sizeof(float));
+    {
+        grad_ctx g = {L, tr};
+        double wsum = 0.0;
+        par_for(ntr, L->threads, grad_one, &g);
+        for (int i = 0; i < ntr; i++) {
+            float wi = (L->arm >= GD_ARM_M3 && tr_w) ? tr_w[i] : 1.0f;
+            wsum += (double)wi;
+            tloss += wi * L->slot_loss[i];
+            for (int f = 0; f < GEN_FAM_COUNT; f++) {
+                size_t cnt = gen_model_family_count(f);
+                for (size_t k = 0; k < cnt; k++) grads[f][k] += wi * L->slot[i][f][k];
+            }
+        }
+        if (wsum < 1e-6) wsum = 1.0;
+        for (int f = 0; f < GEN_FAM_COUNT; f++) {
+            size_t cnt = gen_model_family_count(f);
+            for (size_t k = 0; k < cnt; k++) grads[f][k] /= (float)wsum;
+        }
+        tloss /= (float)wsum;
+    }
+    {
+        gen_opt opt;
+        gen_opt_init(&opt, L->pol.trainable, L->pol.lr);
+        cand = gen_model_create();
+        gen_opt_candidate(L->m, &opt, grads, cand);
+    }
+    gen_model_digest(cand, -1, candd);
+    vstart = threaded_batch_loss(L, L->m, va, nva);
+    vpost = threaded_batch_loss(L, cand, va, nva);
+
+    if (use_m4_gate) {
+        /* M5.1: Always evaluate parent and candidate contemporaneously on matched seeds.
+         * Stale parent competency caching is completely removed. */
+        uint64_t p_dig[GD_MAX_EVAL_SEEDS], c_dig[GD_MAX_EVAL_SEEDS];
+        int pn = 0, cn = 0;
+        float pcomp = L->eval_fn(L->eval_ctx, L, L->m, p_dig, GD_MAX_EVAL_SEEDS, &pn);
+        float ccomp = L->eval_fn(L->eval_ctx, L, cand, c_dig, GD_MAX_EVAL_SEEDS, &cn);
+
+        int mismatch = (pn != cn) ? 1 : 0;
+        for (int s = 0; s < pn && s < cn; s++) {
+            if (p_dig[s] != c_dig[s]) mismatch = 1;
+        }
+        if (mismatch) L->eval_digest_mismatches++;
+
+        L->parent_eval_comp = pcomp;
+        L->cand_eval_comp = ccomp;
+        L->eval_delta = ccomp - pcomp;
+
+        if (mismatch) {
+            accepted = 0;
+            L->dream_reason = "EVAL DIGEST MISMATCH";
+        } else if (!isfinite(vstart) || !isfinite(vpost) || vpost > vstart * 1.5f + 1.0f) {
+            accepted = 0;
+            L->dream_reason = "VAL LOSS DIVERGED";
+        } else if (ccomp > pcomp + L->eps_comp) {
+            accepted = 1;
+            L->dream_reason = "COMP IMPROVED";
+        } else if (ccomp >= pcomp - L->eps_comp) {
+            accepted = 1;
+            L->dream_reason = "COMP NON-REGRESS";
+        } else {
+            accepted = 0;
+            L->dream_reason = "COMP REGRESSED";
+        }
+    } else {
+        accepted = isfinite(vstart) && isfinite(vpost) && vpost <= vstart + L->pol.eps_tol;
+        L->dream_reason = accepted ? "VAL LOSS NOT WORSE" : "VAL LOSS WORSE";
+    }
+
+    if (L->journal) {
+        gen_journal_record rec;
+        char lpre[32], lpost[32], notes[1400];
+        snprintf(lpre, sizeof lpre, "%.6f", (double)vstart);
+        snprintf(lpost, sizeof lpost, "%.6f", (double)vpost);
+        snprintf(notes, sizeof notes,
+                 "arm=%s;wander=%s;freeze=F%d;start=%s;"
+                 "accept_rule=%s;reason=%s;"
+                 "parent_eval_comp=%.4f;cand_eval_comp=%.4f;eval_delta=%.4f;eps_comp=%.4f;"
+                 "ep_comp=%.4f;rolling_ep_comp=%.4f;digest_mismatches=%d;"
+                 "loss_val_start=%.6f;loss_val_cand=%.6f;loss_train_start=%.6f;"
+                 "threads=%d;train_n=%d;val_n=%d",
+                 gd_arm_name(L->arm), wander_arm_name(L->warm),
+                 L->pol.freeze_config, startd,
+                 use_m4_gate ? "m5_paired_cand>=parent-eps" : "L_val(cand)<=L_val(start)+eps_tol",
+                 L->dream_reason,
+                 (double)L->parent_eval_comp, (double)L->cand_eval_comp,
+                 (double)L->eval_delta, (double)L->eps_comp,
+                 (double)L->ep_comp, (double)L->rolling_ep_comp, L->eval_digest_mismatches,
+                 (double)vstart, (double)vpost, (double)tloss,
+                 L->threads, ntr, nva);
+        memset(&rec, 0, sizeof rec);
+        rec.txn = txn; rec.when = when; rec.kind = "learn"; rec.policy = L->pol.policy_id;
+        rec.grader = use_m4_gate ? "m5-paired-comp-gate" : "acceptance-rule";
+        rec.batch = "project-marine-replay"; rec.start = startd;
+        rec.candidate = candd; rec.update = L->arm >= GD_ARM_M3 ? "fams=LRCWAM;opt=adv-sgd" : "fams=LRCWAM;opt=sgd";
+        rec.loss_pre = lpre; rec.loss_post = lpost;
+        rec.shift = "-"; rec.gates = use_m4_gate ? "m5-paired-nonregress" : "threaded-batch";
+        rec.outcome = accepted ? "accepted" : "rolled-back";
+        rec.notes = notes;
+        gen_journal_append(L->journal, &rec);
+    }
+    L->last_pre = vstart; L->last_post = vpost;
+    if (accepted) {
+        gen_model_free(L->m);
+        L->m = cand;
+        L->keeps++; L->last_outcome = "KEEP";
+    } else {
+        gen_model_free(cand);
+        L->rollbacks++; L->last_outcome = "ROLLBACK";
+    }
+    for (int f = 0; f < GEN_FAM_COUNT; f++) free(grads[f]);
+    return accepted;
+}
+
+void gd_learner_dream(gd_learner_t *L, gd_status_t *st, float episode_reward, float ep_comp)
+{
+    double t0 = now_s();
+
+    /* M5.4: Update actual gameplay competency EMA independently of dream outcome */
+    L->ep_comp = ep_comp;
+    L->ep_comp_count++;
+    L->rolling_ep_comp = (L->ep_comp_count == 1)
+        ? ep_comp
+        : (0.7f * L->rolling_ep_comp + 0.3f * ep_comp);
+
+    /* Snapshot rollback-managed M3 baseline state BEFORE updating */
+    int snap_has_base = L->has_baseline;
+    float snap_base = L->return_baseline;
+    float snap_std = L->return_std;
+    uint32_t snap_cnt = L->return_count;
+
+    float g = 0.f;
+    double ret_sum = 0.0;
+    for (int i = L->cur_n - 1; i >= 0; i--) {
+        float step_r = L->cur[i].imm_reward;
+        if (L->arm >= GD_ARM_M3 && L->cur[i].goal_done) step_r += 0.15f;
+        g = step_r + GD_GAMMA * g;
+        L->cur[i].ret = g;
+        ret_sum += (double)g;
+    }
+    if (L->cur_n > 0) {
+        float ep_mean = (float)(ret_sum / (double)L->cur_n);
+        double var = 0.0;
+        for (int i = 0; i < L->cur_n; i++) {
+            double d = (double)L->cur[i].ret - (double)ep_mean;
+            var += d * d;
+        }
+        float ep_std = sqrtf((float)(var / (double)L->cur_n) + 1e-4f);
+        if (!L->has_baseline) {
+            L->return_baseline = ep_mean;
+            L->return_std = ep_std;
+            L->has_baseline = 1;
+        } else {
+            L->return_baseline = 0.85f * L->return_baseline + 0.15f * ep_mean;
+            L->return_std = 0.85f * L->return_std + 0.15f * ep_std;
+        }
+        L->return_count++;
+        for (int i = 0; i < L->cur_n; i++)
+            L->cur[i].adv = (L->cur[i].ret - L->return_baseline) / (L->return_std + 1e-4f);
+    }
+
+    /* Persistent experience state: append episode to replay buffer */
+    gd_ep_t *slot = &L->eps[L->ep_head];
+    memcpy(slot->d, L->cur, (size_t)L->cur_n * sizeof(gd_dec_t));
+    slot->n = L->cur_n; slot->total = episode_reward;
+    L->ep_head = (L->ep_head + 1) % GD_REPLAY_EPISODES;
+    if (L->ep_count < GD_REPLAY_EPISODES) L->ep_count++;
+    L->cur_n = 0;
+    push_hist(L->rew_hist, &L->rew_n, episode_reward);
+
+    if (!L->learn_enabled) {
+        /* Restore baseline snapshot since no training step occurred */
+        L->has_baseline = snap_has_base;
+        L->return_baseline = snap_base;
+        L->return_std = snap_std;
+        L->return_count = snap_cnt;
+        L->last_outcome = "SKIP";
+        L->dream_reason = "NO-LEARN TWIN";
+        gd_learner_status(L, st);
+        return;
+    }
+
+    int total = 0; double sum = 0;
+    for (int e = 0; e < L->ep_count; e++) {
+        total += L->eps[e].n;
+        for (int i = 0; i < L->eps[e].n; i++) sum += L->eps[e].d[i].ret;
+    }
+    int dream_rc = 0;
+    int ran_dream = 0;
+    if (total >= 8) {
+        float thresh = (L->arm >= GD_ARM_M3 && L->has_baseline)
+            ? (L->return_baseline - 0.10f * L->return_std)
+            : (float)(sum / total);
+        gd_dec_t pool[512]; int np = 0;
+        for (int e = 0; e < L->ep_count && np < 512; e++)
+            for (int i = 0; i < L->eps[e].n && np < 512; i++)
+                if (L->eps[e].d[i].ret >= thresh) pool[np++] = L->eps[e].d[i];
+        if (np < 8) {
+            for (int e = 0; e < L->ep_count && np < 64; e++)
+                for (int i = 0; i < L->eps[e].n && np < 64; i++) pool[np++] = L->eps[e].d[i];
+        }
+        if (np >= 8) {
+            int idx[512]; for (int i = 0; i < np; i++) idx[i] = i;
+            for (int i = np - 1; i > 0; i--) {
+                int j = (int)(gen_rng_uniform(&L->rng) * (i + 1));
+                if (j > i) j = i;
+                int tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+            }
+            int ns = np > GD_BATCH_MAX ? GD_BATCH_MAX : np;
+            int nva = ns / 4; if (nva < 4) nva = 4; if (nva >= ns) nva = ns / 2;
+            int ntr = ns - nva; if (ntr > GD_BATCH_MAX) ntr = GD_BATCH_MAX;
+            if (nva > GD_BATCH_MAX) nva = GD_BATCH_MAX;
+            gen_example tr[GD_BATCH_MAX], va[GD_BATCH_MAX];
+            float tr_w[GD_BATCH_MAX];
+            for (int i = 0; i < ntr; i++) {
+                const gd_dec_t *d = &pool[idx[i]];
+                make_example(d, &tr[i]);
+                float w = 1.0f + 0.65f * d->adv + (d->goal_done ? 0.50f : 0.0f);
+                tr_w[i] = clamp_rng(w, 0.20f, 3.00f);
+            }
+            for (int i = 0; i < nva; i++)
+                make_example(&pool[idx[ntr % ns == 0 ? i : (ntr + i) % ns]], &va[i]);
+            dream_rc = run_dream(L, tr, tr_w, ntr, va, nva);
+            ran_dream = 1;
+            push_hist(L->loss_hist, &L->loss_n, L->last_post);
+        }
+    }
+
+    /* M5.4: Restore rollback-managed M3 baseline state byte-for-byte on ROLLBACK/ABORT */
+    if (!ran_dream || dream_rc <= 0) {
+        L->has_baseline = snap_has_base;
+        L->return_baseline = snap_base;
+        L->return_std = snap_std;
+        L->return_count = snap_cnt;
+    }
+
+    L->train_secs += now_s() - t0;
+    gen_checkpoint_save(L->m, NULL, 0, L->ckpt_path);
+    gd_learner_status(L, st);
+}
+
+void gd_learner_status(gd_learner_t *L, gd_status_t *st)
+{
+    st->dreams = L->dreams; st->keeps = L->keeps; st->rollbacks = L->rollbacks; st->aborts = L->aborts;
+    st->last_loss_pre = L->last_pre; st->last_loss_post = L->last_post;
+    memcpy(st->loss_hist, L->loss_hist, sizeof L->loss_hist); st->loss_hist_n = L->loss_n;
+    memcpy(st->reward_hist, L->rew_hist, sizeof L->rew_hist); st->reward_hist_n = L->rew_n;
+    st->last_outcome = L->last_outcome;
+    st->dream_reason = L->dream_reason;
+    st->ep_comp = L->ep_comp;
+    st->rolling_ep_comp = L->rolling_ep_comp;
+    st->parent_eval_comp = L->parent_eval_comp;
+    st->cand_eval_comp = L->cand_eval_comp;
+    st->eval_delta = L->eval_delta;
+    st->eval_digest_mismatches = L->eval_digest_mismatches;
+    st->params = gen_model_total_count();
+    if (L->journal) gen_journal_head(L->journal, st->journal_head);
+    gen_model_digest(L->m, -1, st->weights_digest);
+    {
+        float best = -1e30f, recent = 0;
+        for (int i = 0; i < L->rew_n; i++) if (L->rew_hist[i] > best) best = L->rew_hist[i];
+        if (L->rew_n) recent = L->rew_hist[L->rew_n - 1];
+        st->idx_reward = (L->rew_n && best > 0) ? clampf(0.5f + 0.5f * recent / best) : 0.5f;
+    }
+    st->idx_calm = clampf((float)st->doom.health / 100.f);
+    fill_affect(L, st);
+}
+
+int gd_learner_verify_journal(gd_learner_t *L) { return gen_journal_verify_file(L->journal_path); }
+const char *gd_learner_journal_path(gd_learner_t *L) { return L->journal_path; }
+double gd_learner_train_seconds(gd_learner_t *L) { return L->train_secs; }

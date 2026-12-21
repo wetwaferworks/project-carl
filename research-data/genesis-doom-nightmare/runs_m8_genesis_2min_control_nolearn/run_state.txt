@@ -1,0 +1,11 @@
+version=m7
+next_episode=69
+seed_cursor=69
+episodes_completed=68
+total_dreams=68
+total_keeps=0
+total_rollbacks=0
+total_aborts=0
+rolling_ep_comp=60.246498
+ep_comp_count=68
+last_weight_sha256=e07abac2ad2ff530d2ad36690364f073f184e15bd0d8be4bc20842c1a5af55a9

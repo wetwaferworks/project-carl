@@ -1,0 +1,39 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding freedoom1.wad
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                                       ]................
+InitTextures
+InitFlats..............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Project Marine M5 (m4+w4): wad freedoom1.wad, skill 1 (I'M TOO YOUNG TO DIE), threads 8, episodes 485, learn 1, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+loaded weights: runs_m5_2min_learning\genesis-doom-weights.gnck (digest 0ca820a94dbb9e8a)
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 1050 tics
+episode 1: tic cap after 4200 tics, kills 1/17, hp 94, areas 29, ep_comp 73.39 (roll 73.39), rew 12.25 (intr 8.00), goals C9/E25/A25 | dream 1 KEEP (COMP NON-REGRESS) eval -2.68->-2.68 (d=+0.00) [K 1 RB 0]
+episode 2: tic cap after 4200 tics, kills 0/17, hp 34, areas 34, ep_comp 75.03 (roll 73.88), rew 10.91 (intr 8.00), goals C25/E18/A76 | dream 2 KEEP (COMP NON-REGRESS) eval -2.68->-2.68 (d=+0.00) [K 2 RB 0]
+episode 3: tic cap after 4200 tics, kills 1/17, hp 64, areas 27, ep_comp 72.87 (roll 73.58), rew 12.11 (intr 8.00), goals C12/E24/A50 | dream 3 KEEP (COMP IMPROVED) eval -2.68->-2.49 (d=+0.19) [K 3 RB 0]
+episode 4: tic cap after 4200 tics, kills 0/17, hp 104, areas 28, ep_comp 62.44 (roll 70.24), rew 10.60 (intr 8.00), goals C11/E27/A30 | dream 4 KEEP (COMP NON-REGRESS) eval -2.49->-2.49 (d=+0.00) [K 4 RB 0]
+episode 5: died after 4044 tics, kills 0/17, hp 0, areas 29, ep_comp 60.07 (roll 67.19), rew 3.82 (intr 8.00), goals C30/E14/A60 | dream 5 KEEP (COMP NON-REGRESS) eval -2.49->-2.49 (d=+0.00) [K 5 RB 0]

@@ -1,0 +1,88 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding freedoom1.wad
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                                       ]................
+InitTextures
+InitFlats..............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Project Marine M5 (m4+w4): wad freedoom1.wad, skill 1 (I'M TOO YOUNG TO DIE), threads 4, episodes 384, learn 0, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+loaded weights: runs_m5_learning\genesis-doom-weights.gnck (digest 0e3cd052ccfad187)
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 1050 tics
+episode 1: tic cap after 4200 tics, kills 0/17, hp 100, areas 14, ep_comp 37.50 (roll 37.50), rew 8.00 (intr 8.00), goals C0/E30/A8 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 2: tic cap after 4200 tics, kills 1/17, hp 18, areas 34, ep_comp 85.53 (roll 51.91), rew 11.98 (intr 8.00), goals C18/E22/A26 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 3: tic cap after 4200 tics, kills 0/17, hp 97, areas 38, ep_comp 81.99 (roll 60.93), rew 12.08 (intr 8.00), goals C3/E30/A8 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 4: tic cap after 4200 tics, kills 1/17, hp 96, areas 26, ep_comp 68.12 (roll 63.09), rew 11.98 (intr 8.00), goals C5/E29/A11 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 5: tic cap after 4200 tics, kills 0/17, hp 104, areas 31, ep_comp 68.52 (roll 64.72), rew 11.10 (intr 8.00), goals C0/E29/A18 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 6: tic cap after 4200 tics, kills 0/17, hp 102, areas 20, ep_comp 49.81 (roll 60.25), rew 9.30 (intr 8.00), goals C0/E29/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 7: tic cap after 4200 tics, kills 0/17, hp 101, areas 38, ep_comp 73.97 (roll 64.36), rew 10.55 (intr 8.00), goals C0/E30/A5 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 8: tic cap after 4200 tics, kills 0/17, hp 100, areas 11, ep_comp 32.83 (roll 54.90), rew 7.40 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 9: tic cap after 4200 tics, kills 1/17, hp 3, areas 33, ep_comp 82.17 (roll 63.08), rew 11.36 (intr 8.00), goals C25/E20/A44 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 10: tic cap after 4200 tics, kills 0/17, hp 100, areas 21, ep_comp 47.55 (roll 58.42), rew 8.30 (intr 8.00), goals C1/E35/A36 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 11: tic cap after 4200 tics, kills 0/17, hp 95, areas 26, ep_comp 60.31 (roll 58.99), rew 9.96 (intr 8.00), goals C3/E29/A9 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 12: tic cap after 4200 tics, kills 1/17, hp 91, areas 34, ep_comp 77.63 (roll 64.58), rew 11.70 (intr 8.00), goals C8/E24/A33 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 13: tic cap after 4200 tics, kills 0/17, hp 104, areas 36, ep_comp 75.70 (roll 67.91), rew 10.90 (intr 8.00), goals C11/E27/A18 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 14: tic cap after 4200 tics, kills 0/17, hp 100, areas 9, ep_comp 29.17 (roll 56.29), rew 7.30 (intr 8.00), goals C0/E31/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 15: tic cap after 4200 tics, kills 0/17, hp 102, areas 20, ep_comp 45.35 (roll 53.01), rew 8.30 (intr 8.00), goals C0/E30/A9 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 16: tic cap after 4200 tics, kills 0/17, hp 101, areas 26, ep_comp 58.06 (roll 54.52), rew 9.45 (intr 8.00), goals C0/E29/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 17: tic cap after 4200 tics, kills 0/17, hp 100, areas 18, ep_comp 45.70 (roll 51.88), rew 8.70 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 18: tic cap after 4200 tics, kills 0/17, hp 102, areas 17, ep_comp 44.11 (roll 49.55), rew 8.70 (intr 8.00), goals C0/E32/A24 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 19: tic cap after 4200 tics, kills 0/17, hp 102, areas 32, ep_comp 66.89 (roll 54.75), rew 10.30 (intr 8.00), goals C0/E30/A6 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 20: tic cap after 4200 tics, kills 0/17, hp 102, areas 28, ep_comp 64.66 (roll 57.72), rew 10.50 (intr 8.00), goals C3/E30/A44 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 21: tic cap after 4200 tics, kills 0/17, hp 101, areas 51, ep_comp 99.26 (roll 70.18), rew 12.65 (intr 8.00), goals C9/E29/A25 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 22: tic cap after 4200 tics, kills 0/17, hp 100, areas 11, ep_comp 32.63 (roll 58.92), rew 7.60 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 23: tic cap after 4200 tics, kills 0/17, hp 100, areas 23, ep_comp 52.28 (roll 56.93), rew 9.00 (intr 8.00), goals C0/E32/A6 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 24: tic cap after 4200 tics, kills 0/17, hp 53, areas 31, ep_comp 64.92 (roll 59.32), rew 9.09 (intr 8.00), goals C11/E24/A16 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 25: tic cap after 4200 tics, kills 0/17, hp 100, areas 27, ep_comp 58.06 (roll 58.95), rew 10.10 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 26: tic cap after 4200 tics, kills 0/17, hp 100, areas 10, ep_comp 29.67 (roll 50.16), rew 7.00 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 27: tic cap after 4200 tics, kills 0/17, hp 100, areas 15, ep_comp 40.76 (roll 47.34), rew 8.60 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 28: tic cap after 4200 tics, kills 0/17, hp 100, areas 12, ep_comp 37.09 (roll 44.27), rew 8.50 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 29: tic cap after 4200 tics, kills 0/17, hp 58, areas 30, ep_comp 64.63 (roll 50.37), rew 9.09 (intr 8.00), goals C13/E20/A22 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 30: tic cap after 4200 tics, kills 0/17, hp 102, areas 29, ep_comp 61.86 (roll 53.82), rew 9.60 (intr 8.00), goals C1/E29/A12 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 31: tic cap after 4200 tics, kills 0/17, hp 100, areas 17, ep_comp 41.13 (roll 50.01), rew 8.30 (intr 8.00), goals C0/E31/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 32: tic cap after 4200 tics, kills 0/17, hp 91, areas 31, ep_comp 63.96 (roll 54.20), rew 9.32 (intr 8.00), goals C2/E28/A9 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 33: tic cap after 4200 tics, kills 0/17, hp 100, areas 26, ep_comp 55.86 (roll 54.69), rew 9.10 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 34: tic cap after 4200 tics, kills 0/17, hp 100, areas 14, ep_comp 37.61 (roll 49.57), rew 7.50 (intr 8.00), goals C0/E31/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 35: tic cap after 4200 tics, kills 0/17, hp 100, areas 12, ep_comp 32.66 (roll 44.50), rew 7.00 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 36: tic cap after 4200 tics, kills 0/17, hp 102, areas 25, ep_comp 54.85 (roll 47.60), rew 9.20 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 37: tic cap after 4200 tics, kills 1/17, hp 71, areas 34, ep_comp 83.10 (roll 58.25), rew 12.72 (intr 8.00), goals C13/E26/A42 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 38: tic cap after 4200 tics, kills 0/17, hp 100, areas 16, ep_comp 39.86 (roll 52.73), rew 8.50 (intr 8.00), goals C0/E30/A8 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 39: tic cap after 4200 tics, kills 1/17, hp 29, areas 41, ep_comp 90.77 (roll 64.15), rew 11.85 (intr 8.00), goals C19/E25/A49 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 40: tic cap after 4200 tics, kills 0/17, hp 100, areas 36, ep_comp 75.26 (roll 67.48), rew 11.00 (intr 8.00), goals C0/E30/A6 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 41: tic cap after 4200 tics, kills 0/17, hp 100, areas 21, ep_comp 47.14 (roll 61.38), rew 8.30 (intr 8.00), goals C0/E32/A6 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 42: tic cap after 4200 tics, kills 0/17, hp 100, areas 17, ep_comp 41.42 (roll 55.39), rew 8.20 (intr 8.00), goals C0/E31/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 43: tic cap after 4200 tics, kills 0/17, hp 100, areas 25, ep_comp 55.41 (roll 55.40), rew 9.50 (intr 8.00), goals C0/E31/A21 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 44: tic cap after 4200 tics, kills 0/17, hp 83, areas 34, ep_comp 74.15 (roll 61.02), rew 11.04 (intr 8.00), goals C5/E28/A13 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 45: tic cap after 4200 tics, kills 0/17, hp 87, areas 30, ep_comp 63.70 (roll 61.83), rew 9.57 (intr 8.00), goals C5/E29/A12 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 46: tic cap after 4200 tics, kills 0/17, hp 100, areas 19, ep_comp 43.12 (roll 56.21), rew 8.10 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 47: tic cap after 4200 tics, kills 1/17, hp 95, areas 27, ep_comp 68.19 (roll 59.81), rew 11.56 (intr 8.00), goals C3/E29/A23 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 48: tic cap after 4200 tics, kills 0/17, hp 100, areas 22, ep_comp 48.93 (roll 56.54), rew 8.30 (intr 8.00), goals C0/E31/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 49: tic cap after 4200 tics, kills 0/17, hp 100, areas 12, ep_comp 33.92 (roll 49.76), rew 7.40 (intr 8.00), goals C0/E30/A9 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 50: tic cap after 4200 tics, kills 0/17, hp 101, areas 23, ep_comp 52.82 (roll 50.68), rew 9.35 (intr 8.00), goals C0/E31/A6 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 51: tic cap after 4200 tics, kills 0/17, hp 33, areas 39, ep_comp 77.74 (roll 58.79), rew 9.74 (intr 8.00), goals C18/E21/A21 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 52: tic cap after 4200 tics, kills 0/17, hp 102, areas 28, ep_comp 61.49 (roll 59.60), rew 10.00 (intr 8.00), goals C0/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 53: tic cap after 4200 tics, kills 0/17, hp 103, areas 27, ep_comp 58.41 (roll 59.25), rew 9.55 (intr 8.00), goals C1/E30/A7 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+episode 54: tic cap after 4200 tics, kills 0/17, hp 100, areas 27, ep_comp 60.53 (roll 59.63), rew 9.70 (intr 8.00), goals C0/E31/A10 | dream 0 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]

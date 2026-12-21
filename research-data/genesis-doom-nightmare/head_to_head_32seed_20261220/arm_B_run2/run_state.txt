@@ -1,0 +1,11 @@
+version=m7
+next_episode=50033
+seed_cursor=50033
+episodes_completed=50032
+total_dreams=204
+total_keeps=6
+total_rollbacks=166
+total_aborts=0
+rolling_ep_comp=64.290932
+ep_comp_count=32
+last_weight_sha256=a24219a952e6e202688f9b5b0c17bc3a40a9cff7172dc3b560e5807bdb9b2d73

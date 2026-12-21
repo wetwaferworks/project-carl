@@ -1,0 +1,21 @@
+{
+  "project": "Project CARL M6 Sensory Expansion",
+  "obs_schema_version": 6,
+  "m6_flags": "0x2b",
+  "sound_radar": 1,
+  "damage_obs": 1,
+  "damage_shaping": 0,
+  "ammo_obs": 1,
+  "ammo_shaping": 0,
+  "enemy_detect": 1,
+  "combat_shaping": 0,
+  "sensory_cfg_hash": "cc13a0095caee8e4",
+  "reward_cfg_hash": "344acfdacf36cc5d",
+  "arm": "m4",
+  "wander_arm": "w4",
+  "learn_enabled": 1,
+  "ep_tics": 4200,
+  "eval_tics": 1050,
+  "eval_seeds": 4,
+  "eval_mode": "greedy"
+}

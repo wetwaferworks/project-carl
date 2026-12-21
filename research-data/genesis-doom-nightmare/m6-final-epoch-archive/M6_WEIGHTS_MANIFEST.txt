@@ -1,0 +1,32 @@
+M6 preserved files manifest
+Generated: 2026-12-19 21:18 ET (TheWorkstation local time)
+All files below remain in their original locations, unmodified. SHA-256 computed in place.
+
+== M6 weight checkpoint (final) ==
+SHA-256 | bytes | last written (ET) | path
+0601B1D3DEE0FC6E3ABE6A7BE6639836C4AEBD1398B86B7AF3AF7BF3B06B222D | 2382945 | 2026-12-19 21:16:50 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\runs_m6_2min_learning\genesis-doom-weights.gnck
+  (internal weight digest recorded in episodes.csv / journal: d2adfd73e5ca1e8953f74105a1df5c313cd6b6cfac55bf116654f05a730bafa8)
+  (runs_m6_2min_control_nolearn has no weights file; control digest stayed 938b2bdd195a8a1329f49ffd3248eafb5a868781f0f983b901c2f8bd8020aa01)
+
+== M6 binary ==
+SHA-256 | bytes | path
+6C4DB7C0A324252937202B5E96B76E009E3E7785117D8AB66E9EEE44738A89DD | 1591432 | C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\hs_doom_genesis_m6.exe
+  MD5 01FD1AE6FFE5C0B468348F1E0246E064
+
+== M6 original run logs ==
+SHA-256 | bytes | path
+2E8BECC9EF6E1FB97EE2BF1C50202BAB8A7BB75C47F8BA1EF3AF1DC8FBD904C3 | 49893 | ...\runs_m6_2min_learning\episodes.csv
+2F362D4F98162DE164A0955077EAF628B9EE8B6E4C8BC517A923C0EF8619F413 | 493 | ...\runs_m6_2min_learning\manifest.json
+4C01923C9E54CED6169071916EC4205BBEDCFAA4CBEDB41975902822A0E1F980 | 75885 | ...\runs_m6_2min_learning\genesis-doom-journal.txt
+2CE9C81A8A243B908B714B9E1BA267B44DCDF42B9DF227EBF1CA3BAB7E4A3CED | 18290 | ...\m6_learning_launch.log
+8F6F3BE8C8CF5F42767697232AF3CF7B823681456AD612C7684749B90D2C900B | 1706287 | ...\m6_learning_launch.err
+8D8FB345D4789C98F440DE9614573E71582CF6A2A218EE927A4F19EF3BF99421 | 274531 | ...\runs_m6_2min_control_nolearn\episodes.csv
+6829E4F97086A4B015C23B9972A831C8800F59DD775441818F13863D4B17726B | 493 | ...\runs_m6_2min_control_nolearn\manifest.json
+E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 | 0 | ...\runs_m6_2min_control_nolearn\genesis-doom-journal.txt
+F3304F7D98D7929E0BF8B8DE7187C38F95DBC1A336B48FEBBD73B2A0C3F63373 | 95815 | ...\m6_control_launch.log
+2C33B433BF5D55164ED07599DE0A93BF411869CB11AF36D567E239AAAD99A876 | 2532314 | ...\m6_control_launch.err
+(... = C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare)
+
+== Archived copies (identical SHA-256 to originals) ==
+learning\episodes.csv, learning\manifest.json, learning\genesis-doom-journal.txt, learning\m6_learning_launch.log, learning\m6_learning_launch.err
+control\episodes.csv, control\manifest.json, control\genesis-doom-journal.txt, control\m6_control_launch.log, control\m6_control_launch.err

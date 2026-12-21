@@ -1,0 +1,170 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                          ].....
+InitTextures
+InitFlats............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Project CARL M7 (m4+w4, m6_flags=0x7f, schema=v6): wad C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD, skill 1 (I'M TOO YOUNG TO DIE), threads 4, episodes 0, learn 0, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+loaded weights: C:\Users\jdwetwork\GrokBot-Transfer\Reports\genesis-doom-nightmare\m7-final-epoch-archive\runs_m7_genesis_2min_learning\genesis-doom-weights.gnck (digest e07abac2ad2ff530)
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 1050 tics
+episode 1: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 50.14 (roll 50.14), rew 3.88 (intr 4.75), goals C3/E32/A46 | dream 1 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.751 (legacy capped 8.000, uncapped 15.221)
+episode 2: tic cap after 4200 tics, kills 0/4, hp 100, areas 26, ep_comp 54.19 (roll 51.36), rew 3.75 (intr 4.76), goals C1/E38/A58 | dream 2 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.764 (legacy capped 8.000, uncapped 15.413)
+episode 3: tic cap after 4200 tics, kills 0/4, hp 101, areas 13, ep_comp 35.83 (roll 46.70), rew 3.59 (intr 4.66), goals C7/E33/A60 | dream 3 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.659 (legacy capped 8.000, uncapped 13.893)
+episode 4: tic cap after 4200 tics, kills 0/4, hp 102, areas 21, ep_comp 47.43 (roll 46.92), rew 4.01 (intr 4.87), goals C13/E29/A65 | dream 4 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.867 (legacy capped 8.000, uncapped 17.178)
+episode 5: tic cap after 4200 tics, kills 0/4, hp 101, areas 27, ep_comp 58.59 (roll 50.42), rew 5.54 (intr 4.91), goals C11/E31/A59 | dream 5 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.910 (legacy capped 8.000, uncapped 18.010)
+episode 6: tic cap after 4200 tics, kills 0/4, hp 69, areas 34, ep_comp 67.88 (roll 55.66), rew 4.75 (intr 4.93), goals C14/E26/A58 | dream 6 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.927 (legacy capped 8.000, uncapped 18.374)
+episode 7: tic cap after 4200 tics, kills 0/4, hp 102, areas 19, ep_comp 44.91 (roll 52.43), rew 4.04 (intr 4.71), goals C6/E34/A60 | dream 7 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.710 (legacy capped 8.000, uncapped 14.609)
+episode 8: tic cap after 4200 tics, kills 0/4, hp 104, areas 33, ep_comp 70.73 (roll 57.92), rew 6.62 (intr 4.93), goals C8/E30/A58 | dream 8 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.930 (legacy capped 8.000, uncapped 18.427)
+episode 9: tic cap after 4200 tics, kills 0/4, hp 102, areas 26, ep_comp 58.70 (roll 58.16), rew 5.39 (intr 4.87), goals C5/E32/A56 | dream 9 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.867 (legacy capped 8.000, uncapped 17.189)
+episode 10: tic cap after 4200 tics, kills 0/4, hp 59, areas 23, ep_comp 50.16 (roll 55.76), rew 3.59 (intr 4.78), goals C5/E31/A57 | dream 10 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.780 (legacy capped 8.000, uncapped 15.675)
+episode 11: tic cap after 4200 tics, kills 0/4, hp 72, areas 22, ep_comp 51.65 (roll 54.53), rew 4.65 (intr 4.72), goals C6/E33/A56 | dream 11 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.722 (legacy capped 8.000, uncapped 14.773)
+episode 12: tic cap after 4200 tics, kills 0/4, hp 101, areas 13, ep_comp 36.45 (roll 49.10), rew 3.60 (intr 4.77), goals C7/E37/A68 | dream 12 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.773 (legacy capped 8.000, uncapped 15.562)
+episode 13: tic cap after 4200 tics, kills 0/4, hp 100, areas 20, ep_comp 46.52 (roll 48.33), rew 4.17 (intr 4.77), goals C2/E31/A55 | dream 13 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.771 (legacy capped 8.000, uncapped 15.531)
+episode 14: died after 3947 tics, kills 0/4, hp 0, areas 36, ep_comp 69.66 (roll 54.73), rew 1.59 (intr 4.51), goals C2/E38/A32 | dream 14 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.514 (legacy capped 8.000, uncapped 12.147)
+episode 15: tic cap after 4200 tics, kills 1/4, hp 71, areas 40, ep_comp 89.77 (roll 65.24), rew 9.06 (intr 4.90), goals C4/E31/A38 | dream 15 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.904 (legacy capped 8.000, uncapped 17.905)
+episode 16: tic cap after 4200 tics, kills 1/4, hp 19, areas 47, ep_comp 101.89 (roll 76.24), rew 10.59 (intr 4.74), goals C11/E37/A42 | dream 16 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.737 (legacy capped 8.000, uncapped 14.998)
+episode 17: tic cap after 4200 tics, kills 1/4, hp 28, areas 36, ep_comp 83.11 (roll 78.30), rew 7.72 (intr 4.89), goals C10/E30/A53 | dream 17 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.885 (legacy capped 8.000, uncapped 17.526)
+episode 18: tic cap after 4200 tics, kills 0/4, hp 100, areas 28, ep_comp 59.23 (roll 72.58), rew 5.42 (intr 4.92), goals C4/E33/A49 | dream 18 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.920 (legacy capped 8.000, uncapped 18.230)
+episode 19: tic cap after 4200 tics, kills 0/4, hp 28, areas 35, ep_comp 71.93 (roll 72.38), rew 6.33 (intr 4.73), goals C6/E34/A44 | dream 19 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.730 (legacy capped 8.000, uncapped 14.897)
+episode 20: tic cap after 4200 tics, kills 0/4, hp 83, areas 33, ep_comp 69.09 (roll 71.40), rew 7.39 (intr 4.81), goals C3/E32/A50 | dream 20 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.813 (legacy capped 8.000, uncapped 16.226)
+episode 21: tic cap after 4200 tics, kills 0/4, hp 100, areas 15, ep_comp 38.63 (roll 61.57), rew 2.86 (intr 4.62), goals C1/E31/A56 | dream 21 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.619 (legacy capped 8.000, uncapped 13.384)
+episode 22: tic cap after 4200 tics, kills 0/4, hp 91, areas 27, ep_comp 56.90 (roll 60.17), rew 5.86 (intr 4.77), goals C5/E27/A50 | dream 22 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.773 (legacy capped 8.000, uncapped 15.553)
+episode 23: tic cap after 4200 tics, kills 0/4, hp 98, areas 37, ep_comp 74.84 (roll 64.57), rew 6.30 (intr 4.96), goals C8/E30/A59 | dream 23 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.956 (legacy capped 8.000, uncapped 18.996)
+episode 24: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 55.94 (roll 61.98), rew 5.13 (intr 4.95), goals C7/E30/A64 | dream 24 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.949 (legacy capped 8.000, uncapped 18.831)
+episode 25: tic cap after 4200 tics, kills 0/4, hp 66, areas 38, ep_comp 77.55 (roll 66.65), rew 5.90 (intr 4.92), goals C9/E32/A59 | dream 25 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.921 (legacy capped 8.000, uncapped 18.236)
+episode 26: tic cap after 4200 tics, kills 1/4, hp 96, areas 38, ep_comp 85.08 (roll 72.18), rew 8.89 (intr 4.87), goals C8/E28/A51 | dream 26 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.868 (legacy capped 8.000, uncapped 17.210)
+episode 27: tic cap after 4200 tics, kills 0/4, hp 1, areas 34, ep_comp 71.07 (roll 71.85), rew 5.30 (intr 4.70), goals C6/E34/A49 | dream 27 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.698 (legacy capped 8.000, uncapped 14.440)
+episode 28: tic cap after 4200 tics, kills 0/4, hp 100, areas 29, ep_comp 61.83 (roll 68.84), rew 5.55 (intr 4.97), goals C9/E35/A60 | dream 28 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.974 (legacy capped 8.000, uncapped 19.383)
+episode 29: tic cap after 4200 tics, kills 0/4, hp 45, areas 34, ep_comp 69.84 (roll 69.14), rew 5.78 (intr 4.68), goals C5/E36/A45 | dream 29 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.677 (legacy capped 8.000, uncapped 14.140)
+episode 30: tic cap after 4200 tics, kills 0/4, hp 101, areas 17, ep_comp 40.63 (roll 60.59), rew 3.99 (intr 4.64), goals C7/E32/A58 | dream 30 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.641 (legacy capped 8.000, uncapped 13.662)
+episode 31: tic cap after 4200 tics, kills 0/4, hp 10, areas 34, ep_comp 70.55 (roll 63.58), rew 5.57 (intr 4.93), goals C9/E32/A54 | dream 31 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.928 (legacy capped 8.000, uncapped 18.389)
+episode 32: tic cap after 4200 tics, kills 0/4, hp 49, areas 32, ep_comp 65.34 (roll 64.10), rew 4.22 (intr 4.96), goals C10/E33/A65 | dream 32 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.960 (legacy capped 8.000, uncapped 19.075)
+episode 33: tic cap after 4200 tics, kills 1/4, hp 26, areas 43, ep_comp 92.60 (roll 72.65), rew 7.92 (intr 4.85), goals C7/E31/A41 | dream 33 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.851 (legacy capped 8.000, uncapped 16.885)
+episode 34: tic cap after 4200 tics, kills 0/4, hp 100, areas 16, ep_comp 38.37 (roll 62.37), rew 3.02 (intr 4.81), goals C7/E31/A63 | dream 34 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.807 (legacy capped 8.000, uncapped 16.114)
+episode 35: tic cap after 4200 tics, kills 1/4, hp 21, areas 38, ep_comp 84.48 (roll 69.00), rew 8.12 (intr 4.78), goals C3/E41/A48 | dream 35 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.782 (legacy capped 8.000, uncapped 15.711)
+episode 36: tic cap after 4200 tics, kills 0/4, hp 86, areas 13, ep_comp 37.08 (roll 59.43), rew 3.36 (intr 4.61), goals C4/E36/A61 | dream 36 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.612 (legacy capped 8.000, uncapped 13.297)
+episode 37: died after 3615 tics, kills 0/4, hp 0, areas 34, ep_comp 64.41 (roll 60.92), rew 0.74 (intr 4.64), goals C7/E31/A36 | dream 37 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.638 (legacy capped 8.000, uncapped 13.623)
+episode 38: tic cap after 4200 tics, kills 0/4, hp 101, areas 35, ep_comp 71.23 (roll 64.01), rew 6.08 (intr 4.93), goals C10/E33/A67 | dream 38 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.931 (legacy capped 8.000, uncapped 18.457)
+episode 39: tic cap after 4200 tics, kills 0/4, hp 101, areas 28, ep_comp 60.38 (roll 62.92), rew 5.30 (intr 4.84), goals C7/E34/A61 | dream 39 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.845 (legacy capped 8.000, uncapped 16.776)
+episode 40: tic cap after 4200 tics, kills 0/4, hp 100, areas 19, ep_comp 42.54 (roll 56.81), rew 3.25 (intr 4.87), goals C6/E38/A65 | dream 40 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.866 (legacy capped 8.000, uncapped 17.156)
+episode 41: tic cap after 4200 tics, kills 0/4, hp 50, areas 31, ep_comp 63.70 (roll 58.88), rew 3.97 (intr 4.91), goals C8/E30/A41 | dream 41 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.915 (legacy capped 8.000, uncapped 18.118)
+episode 42: tic cap after 4200 tics, kills 0/4, hp 57, areas 16, ep_comp 41.64 (roll 53.71), rew 3.12 (intr 4.69), goals C6/E38/A64 | dream 42 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.688 (legacy capped 8.000, uncapped 14.292)
+episode 43: tic cap after 4200 tics, kills 0/4, hp 102, areas 26, ep_comp 57.04 (roll 54.71), rew 4.98 (intr 4.72), goals C7/E34/A58 | dream 43 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.719 (legacy capped 8.000, uncapped 14.740)
+episode 44: tic cap after 4200 tics, kills 0/4, hp 14, areas 41, ep_comp 78.70 (roll 61.91), rew 6.73 (intr 4.68), goals C8/E38/A49 | dream 44 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.676 (legacy capped 8.000, uncapped 14.130)
+episode 45: tic cap after 4200 tics, kills 0/4, hp 52, areas 19, ep_comp 44.85 (roll 56.79), rew 3.17 (intr 4.78), goals C7/E31/A65 | dream 45 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.778 (legacy capped 8.000, uncapped 15.633)
+episode 46: tic cap after 4200 tics, kills 0/4, hp 89, areas 49, ep_comp 95.04 (roll 68.26), rew 8.18 (intr 5.07), goals C13/E25/A54 | dream 46 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 5.065 (legacy capped 8.000, uncapped 21.680)
+episode 47: tic cap after 4200 tics, kills 0/4, hp 10, areas 45, ep_comp 87.88 (roll 74.15), rew 5.39 (intr 4.86), goals C6/E30/A46 | dream 47 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.857 (legacy capped 8.000, uncapped 16.995)
+episode 48: tic cap after 4200 tics, kills 0/4, hp 102, areas 31, ep_comp 64.02 (roll 71.11), rew 4.98 (intr 4.92), goals C8/E31/A64 | dream 48 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.920 (legacy capped 8.000, uncapped 18.216)
+episode 49: tic cap after 4200 tics, kills 0/4, hp 83, areas 30, ep_comp 63.20 (roll 68.74), rew 5.04 (intr 4.87), goals C3/E37/A62 | dream 49 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.874 (legacy capped 8.000, uncapped 17.306)
+episode 50: tic cap after 4200 tics, kills 0/4, hp 102, areas 27, ep_comp 57.92 (roll 65.49), rew 5.02 (intr 4.92), goals C10/E31/A69 | dream 50 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.918 (legacy capped 8.000, uncapped 18.180)
+episode 51: tic cap after 4200 tics, kills 0/4, hp 100, areas 35, ep_comp 68.38 (roll 66.36), rew 5.74 (intr 4.83), goals C14/E29/A58 | dream 51 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.830 (legacy capped 8.000, uncapped 16.508)
+episode 52: tic cap after 4200 tics, kills 0/4, hp 7, areas 33, ep_comp 67.32 (roll 66.65), rew 5.36 (intr 4.71), goals C9/E34/A45 | dream 52 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.713 (legacy capped 8.000, uncapped 14.645)
+episode 53: tic cap after 4200 tics, kills 0/4, hp 100, areas 17, ep_comp 42.39 (roll 59.37), rew 3.77 (intr 4.69), goals C3/E34/A55 | dream 53 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.687 (legacy capped 8.000, uncapped 14.285)
+episode 54: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 65.49 (roll 61.21), rew 5.45 (intr 4.97), goals C5/E30/A51 | dream 54 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.970 (legacy capped 8.000, uncapped 19.302)
+episode 55: tic cap after 4200 tics, kills 0/4, hp 42, areas 11, ep_comp 32.05 (roll 52.46), rew 1.89 (intr 4.57), goals C7/E35/A62 | dream 55 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.571 (legacy capped 8.000, uncapped 12.794)
+episode 56: died after 3975 tics, kills 0/4, hp 0, areas 36, ep_comp 71.89 (roll 58.29), rew 1.68 (intr 4.61), goals C2/E37/A37 | dream 56 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.611 (legacy capped 8.000, uncapped 13.278)
+episode 57: tic cap after 4200 tics, kills 1/4, hp 2, areas 37, ep_comp 83.57 (roll 65.87), rew 7.22 (intr 4.79), goals C14/E28/A50 | dream 57 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.794 (legacy capped 8.000, uncapped 15.896)
+episode 58: tic cap after 4200 tics, kills 0/4, hp 102, areas 25, ep_comp 55.30 (roll 62.70), rew 5.02 (intr 4.86), goals C9/E29/A60 | dream 58 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.864 (legacy capped 8.000, uncapped 17.129)
+episode 59: tic cap after 4200 tics, kills 0/4, hp 25, areas 40, ep_comp 80.26 (roll 67.97), rew 8.18 (intr 4.71), goals C10/E35/A45 | dream 59 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.712 (legacy capped 8.000, uncapped 14.632)
+episode 60: tic cap after 4200 tics, kills 0/4, hp 103, areas 23, ep_comp 52.82 (roll 63.42), rew 4.82 (intr 4.77), goals C10/E32/A69 | dream 60 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.769 (legacy capped 8.000, uncapped 15.500)
+episode 61: tic cap after 4200 tics, kills 0/4, hp 100, areas 26, ep_comp 53.42 (roll 60.42), rew 3.87 (intr 4.83), goals C2/E36/A51 | dream 61 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.828 (legacy capped 8.000, uncapped 16.469)
+episode 62: tic cap after 4200 tics, kills 0/4, hp 101, areas 10, ep_comp 31.34 (roll 51.70), rew 3.06 (intr 4.61), goals C10/E29/A56 | dream 62 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.612 (legacy capped 8.000, uncapped 13.291)
+episode 63: tic cap after 4200 tics, kills 0/4, hp 56, areas 23, ep_comp 51.90 (roll 51.76), rew 3.48 (intr 4.78), goals C7/E34/A64 | dream 63 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.776 (legacy capped 8.000, uncapped 15.604)
+episode 64: tic cap after 4200 tics, kills 0/4, hp 101, areas 11, ep_comp 31.36 (roll 45.64), rew 3.63 (intr 4.63), goals C6/E33/A62 | dream 64 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.634 (legacy capped 8.000, uncapped 13.566)
+episode 65: tic cap after 4200 tics, kills 0/4, hp 101, areas 9, ep_comp 30.76 (roll 41.18), rew 3.13 (intr 4.48), goals C4/E33/A60 | dream 65 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.478 (legacy capped 8.000, uncapped 11.771)
+episode 66: tic cap after 4200 tics, kills 0/4, hp 55, areas 42, ep_comp 81.34 (roll 53.22), rew 6.57 (intr 4.72), goals C5/E31/A47 | dream 66 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.717 (legacy capped 8.000, uncapped 14.703)
+episode 67: tic cap after 4200 tics, kills 0/4, hp 102, areas 28, ep_comp 59.14 (roll 55.00), rew 5.08 (intr 4.70), goals C6/E28/A48 | dream 67 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 4.702 (legacy capped 8.000, uncapped 14.491)
+episode 68: tic cap after 4200 tics, kills 0/4, hp 100, areas 38, ep_comp 72.49 (roll 60.25), rew 5.91 (intr 5.01), goals C8/E29/A56 | dream 68 SKIP (NO-LEARN TWIN) eval 0.00->0.00 (d=+0.00) [K 0 RB 0]
+  m7 intrinsic: recal 5.005 (legacy capped 8.000, uncapped 20.129)

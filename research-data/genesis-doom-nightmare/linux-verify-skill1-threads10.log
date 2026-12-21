@@ -1,0 +1,70 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding /workspace/doom-snes/test-wads/freedoom1.wad
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                                       ]................
+InitTextures
+InitFlats..............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Genesis Doom: wad /workspace/doom-snes/test-wads/freedoom1.wad, skill 1 (I'M TOO YOUNG TO DIE), threads 10, episodes 30, Genesis params 595712
+episode 1: tic cap after 2100 tics, kills 0/17, health 101, reward 13.22 | dream 1 KEEP, val 4.8487 -> 4.8412, keep 1 rollback 0
+episode 2: tic cap after 2100 tics, kills 0/17, health 102, reward 13.50 | dream 2 KEEP, val 4.8435 -> 4.8366, keep 2 rollback 0
+episode 3: tic cap after 2100 tics, kills 0/17, health 100, reward 14.54 | dream 3 KEEP, val 4.8429 -> 4.8351, keep 3 rollback 0
+episode 4: tic cap after 2100 tics, kills 0/17, health 100, reward 14.86 | dream 4 KEEP, val 4.8304 -> 4.8228, keep 4 rollback 0
+episode 5: tic cap after 2100 tics, kills 0/17, health 100, reward 15.58 | dream 5 KEEP, val 4.8267 -> 4.8186, keep 5 rollback 0
+episode 6: tic cap after 2100 tics, kills 0/17, health 100, reward 15.14 | dream 6 KEEP, val 4.8218 -> 4.8137, keep 6 rollback 0
+episode 7: tic cap after 2100 tics, kills 0/17, health 100, reward 14.66 | dream 7 KEEP, val 4.8038 -> 4.7966, keep 7 rollback 0
+episode 8: tic cap after 2100 tics, kills 0/17, health 101, reward 15.42 | dream 8 KEEP, val 4.8011 -> 4.7918, keep 8 rollback 0
+episode 9: tic cap after 2100 tics, kills 0/17, health 100, reward 15.18 | dream 9 KEEP, val 4.7944 -> 4.7859, keep 9 rollback 0
+episode 10: tic cap after 2100 tics, kills 0/17, health 102, reward 14.98 | dream 10 KEEP, val 4.7893 -> 4.7811, keep 10 rollback 0
+episode 11: tic cap after 2100 tics, kills 0/17, health 101, reward 15.46 | dream 11 KEEP, val 4.7730 -> 4.7638, keep 11 rollback 0
+episode 12: tic cap after 2100 tics, kills 0/17, health 100, reward 14.66 | dream 12 KEEP, val 4.7689 -> 4.7587, keep 12 rollback 0
+episode 13: tic cap after 2100 tics, kills 0/17, health 100, reward 14.54 | dream 13 KEEP, val 4.7604 -> 4.7489, keep 13 rollback 0
+episode 14: tic cap after 2100 tics, kills 1/17, health 85, reward 16.08 | dream 14 KEEP, val 4.7473 -> 4.7350, keep 14 rollback 0
+episode 15: tic cap after 2100 tics, kills 0/17, health 100, reward 14.42 | dream 15 KEEP, val 4.7423 -> 4.7306, keep 15 rollback 0
+episode 16: tic cap after 2100 tics, kills 0/17, health 52, reward 13.50 | dream 16 KEEP, val 4.7468 -> 4.7367, keep 16 rollback 0
+episode 17: tic cap after 2100 tics, kills 0/17, health 102, reward 15.22 | dream 17 KEEP, val 4.7012 -> 4.6840, keep 17 rollback 0
+episode 18: tic cap after 2100 tics, kills 0/17, health 100, reward 14.86 | dream 18 KEEP, val 4.6881 -> 4.6695, keep 18 rollback 0
+episode 19: tic cap after 2100 tics, kills 0/17, health 102, reward 15.94 | dream 19 KEEP, val 4.6736 -> 4.6549, keep 19 rollback 0
+episode 20: tic cap after 2100 tics, kills 0/17, health 102, reward 14.50 | dream 20 KEEP, val 4.6653 -> 4.6460, keep 20 rollback 0
+episode 21: tic cap after 2100 tics, kills 0/17, health 100, reward 16.84 | dream 21 KEEP, val 4.6389 -> 4.6132, keep 21 rollback 0
+episode 22: tic cap after 2100 tics, kills 0/17, health 102, reward 15.18 | dream 22 KEEP, val 4.5927 -> 4.5595, keep 22 rollback 0
+episode 23: tic cap after 2100 tics, kills 0/17, health 100, reward 16.90 | dream 23 KEEP, val 4.5557 -> 4.5184, keep 23 rollback 0
+episode 24: tic cap after 2100 tics, kills 0/17, health 101, reward 16.02 | dream 24 KEEP, val 4.5569 -> 4.5205, keep 24 rollback 0
+episode 25: tic cap after 2100 tics, kills 0/17, health 100, reward 13.18 | dream 25 KEEP, val 4.5022 -> 4.4558, keep 25 rollback 0
+episode 26: tic cap after 2100 tics, kills 1/17, health 87, reward 15.48 | dream 26 KEEP, val 4.4930 -> 4.4463, keep 26 rollback 0
+episode 27: tic cap after 2100 tics, kills 0/17, health 102, reward 14.22 | dream 27 KEEP, val 4.4184 -> 4.3627, keep 27 rollback 0
+episode 28: tic cap after 2100 tics, kills 0/17, health 100, reward 14.50 | dream 28 KEEP, val 4.3343 -> 4.2649, keep 28 rollback 0
+episode 29: tic cap after 2100 tics, kills 0/17, health 100, reward 12.74 | dream 29 KEEP, val 4.2836 -> 4.2075, keep 29 rollback 0
+episode 30: tic cap after 2100 tics, kills 0/17, health 80, reward 14.46 | dream 30 KEEP, val 4.2041 -> 4.1266, keep 30 rollback 0
+--- summary ---
+episodes completed: 30 (died 0, level finished 0)
+total tics: 63000, wall 235.63 s, 267.4 tics/s overall
+Genesis parameters: 595712
+mean episode reward first 5: 14.34, last 5: 14.28
+dreams: 30, KEEP 30, ROLLBACK 0, ABORT 0, dream time 13.08 s
+journal: runs/verify-skill1-t10/genesis-doom-journal.txt -> VERIFIED (head 273bf08eeb3f2361)
+weights digest: b4a0eef58e603bba9a80262389ab56d05538a55be128b86d3c1f048cbd2d4426

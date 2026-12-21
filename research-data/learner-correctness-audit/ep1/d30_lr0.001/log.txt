@@ -1,0 +1,124 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding /workspace/doom-ai-exp/wads/DOOM.WAD
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                          ].....
+InitTextures
+InitFlats............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+S_Init: default sfx volume 8
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+extended dream: mode d30, legacy sampled dream, coverage 0.000, target 30000 ms (budget label; work is set by coverage and passes), opt-steps 0, archive-rejected 8
+Project CARL M8 (m4+w4, m6_flags=0x2b, schema=v6): wad /workspace/doom-ai-exp/wads/DOOM.WAD, skill 1 (I'M TOO YOUNG TO DIE), threads 2, episodes 1, learn 1, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+loaded weights: /workspace/doom-ai-exp/project-marine-m8/Baseline-A-ep35-weights.gnck (digest b83f86a3a744199c)
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 1050 tics
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+S_StartSoundAtVolume: 16bit and not pre-cached - wtf?
+episode 1: tic cap after 4200 tics, kills 0/4, hp 102, areas 25, ep_comp 58.23 (roll 58.23), rew 7.10 (intr 4.65), goals C6/E31/A42 | dream 1 KEEP (COMP NON-REGRESS) eval -2.75->-2.75 (d=+0.00) [K 1 RB 0]
+  m7 intrinsic: recal 4.651 (legacy capped 8.000, uncapped 13.792)
+  m7 held-out (4 seeds from 3353411584): parent -2.75 cand -2.75 delta +0.00 digest c583a99a73f2eba9 overlap 0
+--- summary ---
+episodes completed: 1 (died 0, level finished 0)
+total tics: 4200, wall 115.17 s, 36.5 tics/s overall
+Genesis parameters: 595712
+mean episode reward first 1: 7.10, last 1: 7.10
+dreams: 1, KEEP 1, ROLLBACK 0, ABORT 0, dream+eval time 84.54 s
+last comp: ep 58.23 (roll 58.23), eval parent -2.75, cand -2.75 (d=+0.00), digest mismatches 0
+journal: /tmp/m8_learner_audit/ep1/d30_lr0.001/genesis-doom-journal.txt -> VERIFIED (head b7436f48badf645c)
+weights digest: 93b24a9daef2fbd03fd576e95499b55a5bebccfb3e6111226eceb475a9393465

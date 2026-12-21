@@ -1,0 +1,17 @@
+# Game data stays local and is never committed
+*.wad
+*.WAD
+
+# Build output and compiled binaries
+build/
+verify/
+*.exe
+*.o
+*.obj
+*.dll
+*.so
+*.a
+
+# Temporary files
+*.tmp
+*~

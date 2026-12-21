@@ -1,0 +1,876 @@
+                         The Ultimate DOOM Startup v1.10                           
+V_Init: allocate screens.
+M_LoadDefaults: Load system defaults.
+Z_Init: Init zone memory allocation daemon. 
+W_Init: Init WADfiles.
+ adding C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD
+===========================================================================
+                 Commercial product - do not distribute!
+         Please report software piracy to the SPA: 1-800-388-PIR8
+===========================================================================
+M_Init: Init miscellaneous info.
+R_Init: Init DOOM refresh daemon - [                          ].....
+InitTextures
+InitFlats............
+InitSprites
+InitColormaps
+R_InitData
+R_InitPointToAngle
+R_InitTables
+R_InitPlanes
+R_InitLightTables
+R_InitSkyMap
+R_InitTranslationsTables
+P_Init: Init Playloop state.
+I_Init: Setting up machine state.
+D_CheckNetGame: Checking network game status.
+startskill 2  deathmatch: 0  startmap: 1  startepisode: 1
+player 1 of 1 (1 nodes)
+S_Init: Setting up sound.
+HU_Init: Setting up heads up display.
+ST_Init: Init status bar.
+Project CARL M7 (m4+w4, m6_flags=0x7f, schema=v6): wad C:\Users\jdwetwork\Downloads\DoomInfinite-play\DOOM.WAD, skill 1 (I'M TOO YOUNG TO DIE), threads 8, episodes 0, learn 1, eval greedy(4 seeds, eps_comp 0.050), cw 0.15, temp 1.00, Genesis params 595712
+episode length: 4200 tics (1050 decision steps at 4 tics per action), eval length: 1050 tics
+episode 1: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 65.43 (roll 65.43), rew 5.44 (intr 4.79), goals C9/E29/A54 | dream 1 ROLLBACK (COMP REGRESSED) eval 10.56->10.48 (d=-0.07) [K 0 RB 1]
+  m7 intrinsic: recal 4.792 (legacy capped 8.000, uncapped 15.874)
+  m7 held-out (4 seeds from 3353411584): parent 9.29 cand 9.98 delta +0.69 digest c583a99a73f2eba9 overlap 0
+episode 2: tic cap after 4200 tics, kills 0/4, hp 102, areas 33, ep_comp 69.00 (roll 66.50), rew 6.57 (intr 4.87), goals C8/E29/A59 | dream 2 ROLLBACK (COMP REGRESSED) eval 11.18->2.38 (d=-8.80) [K 0 RB 2]
+  m7 intrinsic: recal 4.865 (legacy capped 8.000, uncapped 17.148)
+  m7 held-out (4 seeds from 3353411584): parent 9.44 cand 2.39 delta -7.05 digest c583a99a73f2eba9 overlap 0
+episode 3: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 48.69 (roll 61.16), rew 4.20 (intr 4.75), goals C7/E35/A68 | dream 3 KEEP (COMP IMPROVED) eval 10.52->12.71 (d=+2.19) [K 1 RB 2]
+  m7 intrinsic: recal 4.746 (legacy capped 8.000, uncapped 15.136)
+  m7 held-out (4 seeds from 3353411584): parent 8.81 cand 13.10 delta +4.29 digest c583a99a73f2eba9 overlap 0
+episode 4: tic cap after 4200 tics, kills 0/4, hp 44, areas 30, ep_comp 63.54 (roll 61.87), rew 4.02 (intr 4.74), goals C10/E26/A59 | dream 4 ROLLBACK (COMP REGRESSED) eval 12.58->4.28 (d=-8.29) [K 1 RB 3]
+  m7 intrinsic: recal 4.743 (legacy capped 8.000, uncapped 15.096)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 5.82 delta -7.28 digest c583a99a73f2eba9 overlap 0
+episode 5: tic cap after 4200 tics, kills 0/4, hp 102, areas 23, ep_comp 51.97 (roll 58.90), rew 4.58 (intr 4.78), goals C4/E34/A59 | dream 5 ROLLBACK (COMP REGRESSED) eval 12.58->3.54 (d=-9.03) [K 1 RB 4]
+  m7 intrinsic: recal 4.781 (legacy capped 8.000, uncapped 15.692)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 2.91 delta -9.62 digest c583a99a73f2eba9 overlap 0
+episode 6: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 56.86 (roll 58.29), rew 4.96 (intr 4.86), goals C8/E31/A56 | dream 6 ROLLBACK (COMP REGRESSED) eval 12.58->2.67 (d=-9.91) [K 1 RB 5]
+  m7 intrinsic: recal 4.863 (legacy capped 8.000, uncapped 17.111)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 6.76 delta -6.34 digest c583a99a73f2eba9 overlap 0
+episode 7: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 54.01 (roll 57.01), rew 4.67 (intr 4.87), goals C7/E36/A64 | dream 7 ROLLBACK (COMP REGRESSED) eval 12.58->2.67 (d=-9.91) [K 1 RB 6]
+  m7 intrinsic: recal 4.873 (legacy capped 8.000, uncapped 17.296)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 6.37 delta -6.72 digest c583a99a73f2eba9 overlap 0
+episode 8: tic cap after 4200 tics, kills 0/4, hp 42, areas 20, ep_comp 46.48 (roll 53.85), rew 2.59 (intr 4.70), goals C6/E30/A59 | dream 8 ROLLBACK (COMP REGRESSED) eval 12.58->2.01 (d=-10.57) [K 1 RB 7]
+  m7 intrinsic: recal 4.698 (legacy capped 8.000, uncapped 14.439)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.01 delta -11.09 digest c583a99a73f2eba9 overlap 0
+episode 9: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 57.63 (roll 54.98), rew 4.99 (intr 4.89), goals C4/E32/A49 | dream 9 ROLLBACK (COMP REGRESSED) eval 12.36->11.49 (d=-0.88) [K 1 RB 8]
+  m7 intrinsic: recal 4.891 (legacy capped 8.000, uncapped 17.646)
+  m7 held-out (4 seeds from 3353411584): parent 12.85 cand 10.15 delta -2.70 digest c583a99a73f2eba9 overlap 0
+episode 10: tic cap after 4200 tics, kills 0/4, hp 100, areas 26, ep_comp 55.81 (roll 55.23), rew 4.53 (intr 4.73), goals C2/E37/A54 | dream 10 ROLLBACK (COMP REGRESSED) eval 12.23->7.40 (d=-4.83) [K 1 RB 9]
+  m7 intrinsic: recal 4.734 (legacy capped 8.000, uncapped 14.952)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 6.68 delta -6.42 digest c583a99a73f2eba9 overlap 0
+episode 11: tic cap after 4200 tics, kills 1/4, hp 83, areas 38, ep_comp 87.54 (roll 64.92), rew 9.17 (intr 4.93), goals C10/E30/A56 | dream 11 ROLLBACK (COMP REGRESSED) eval 12.58->6.47 (d=-6.11) [K 1 RB 10]
+  m7 intrinsic: recal 4.928 (legacy capped 8.000, uncapped 18.381)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 7.28 delta -5.82 digest c583a99a73f2eba9 overlap 0
+episode 12: tic cap after 4200 tics, kills 0/4, hp 44, areas 27, ep_comp 58.46 (roll 62.98), rew 4.14 (intr 4.85), goals C14/E23/A50 | dream 12 ROLLBACK (COMP REGRESSED) eval 12.58->9.62 (d=-2.95) [K 1 RB 11]
+  m7 intrinsic: recal 4.847 (legacy capped 8.000, uncapped 16.822)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 9.08 delta -3.45 digest c583a99a73f2eba9 overlap 0
+episode 13: tic cap after 4200 tics, kills 0/4, hp 101, areas 13, ep_comp 35.96 (roll 54.87), rew 3.26 (intr 4.76), goals C20/E30/A68 | dream 13 ROLLBACK (COMP REGRESSED) eval 12.58->9.53 (d=-3.04) [K 1 RB 12]
+  m7 intrinsic: recal 4.761 (legacy capped 8.000, uncapped 15.369)
+  m7 held-out (4 seeds from 3353411584): parent 12.85 cand 9.02 delta -3.83 digest c583a99a73f2eba9 overlap 0
+episode 14: tic cap after 4200 tics, kills 0/4, hp 34, areas 38, ep_comp 76.77 (roll 61.44), rew 6.96 (intr 4.70), goals C8/E33/A46 | dream 14 ROLLBACK (COMP REGRESSED) eval 12.58->1.98 (d=-10.60) [K 1 RB 13]
+  m7 intrinsic: recal 4.703 (legacy capped 8.000, uncapped 14.504)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 1.98 delta -11.12 digest c583a99a73f2eba9 overlap 0
+episode 15: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 66.79 (roll 63.05), rew 5.96 (intr 4.91), goals C10/E30/A55 | dream 15 ROLLBACK (COMP REGRESSED) eval 12.36->9.55 (d=-2.82) [K 1 RB 14]
+  m7 intrinsic: recal 4.910 (legacy capped 8.000, uncapped 18.020)
+  m7 held-out (4 seeds from 3353411584): parent 12.64 cand 4.19 delta -8.45 digest c583a99a73f2eba9 overlap 0
+episode 16: tic cap after 4200 tics, kills 0/4, hp 98, areas 30, ep_comp 65.88 (roll 63.90), rew 6.03 (intr 4.88), goals C9/E33/A58 | dream 16 ROLLBACK (COMP REGRESSED) eval 11.76->2.21 (d=-9.54) [K 1 RB 15]
+  m7 intrinsic: recal 4.879 (legacy capped 8.000, uncapped 17.410)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 2.33 delta -10.20 digest c583a99a73f2eba9 overlap 0
+episode 17: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 56.28 (roll 61.61), rew 4.62 (intr 4.87), goals C5/E35/A59 | dream 17 ROLLBACK (COMP REGRESSED) eval 12.58->7.65 (d=-4.93) [K 1 RB 16]
+  m7 intrinsic: recal 4.869 (legacy capped 8.000, uncapped 17.214)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 5.14 delta -7.39 digest c583a99a73f2eba9 overlap 0
+episode 18: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 53.99 (roll 59.33), rew 4.57 (intr 4.82), goals C3/E39/A66 | dream 18 ROLLBACK (COMP REGRESSED) eval 12.55->10.35 (d=-2.20) [K 1 RB 17]
+  m7 intrinsic: recal 4.819 (legacy capped 8.000, uncapped 16.315)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 10.40 delta -2.70 digest c583a99a73f2eba9 overlap 0
+episode 19: died after 2545 tics, kills 0/4, hp 0, areas 21, ep_comp 41.07 (roll 53.85), rew -1.02 (intr 4.05), goals C4/E18/A26 | dream 19 ROLLBACK (COMP REGRESSED) eval 12.55->2.01 (d=-10.54) [K 1 RB 18]
+  m7 intrinsic: recal 4.053 (legacy capped 8.000, uncapped 8.327)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.01 delta -11.09 digest c583a99a73f2eba9 overlap 0
+episode 20: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 55.48 (roll 54.34), rew 4.50 (intr 4.80), goals C1/E34/A55 | dream 20 ROLLBACK (COMP REGRESSED) eval 12.36->7.53 (d=-4.83) [K 1 RB 19]
+  m7 intrinsic: recal 4.801 (legacy capped 8.000, uncapped 16.024)
+  m7 held-out (4 seeds from 3353411584): parent 12.44 cand 4.56 delta -7.88 digest c583a99a73f2eba9 overlap 0
+episode 21: tic cap after 4200 tics, kills 0/4, hp 101, areas 21, ep_comp 47.93 (roll 52.42), rew 4.24 (intr 4.84), goals C13/E30/A66 | dream 21 ROLLBACK (COMP REGRESSED) eval 12.45->10.51 (d=-1.94) [K 1 RB 20]
+  m7 intrinsic: recal 4.845 (legacy capped 8.000, uncapped 16.773)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 8.93 delta -3.60 digest c583a99a73f2eba9 overlap 0
+episode 22: tic cap after 4200 tics, kills 0/4, hp 100, areas 23, ep_comp 52.93 (roll 52.57), rew 4.64 (intr 4.84), goals C3/E36/A62 | dream 22 ROLLBACK (COMP REGRESSED) eval 12.58->1.97 (d=-10.61) [K 1 RB 21]
+  m7 intrinsic: recal 4.836 (legacy capped 8.000, uncapped 16.618)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 1.99 delta -11.11 digest c583a99a73f2eba9 overlap 0
+episode 23: tic cap after 4200 tics, kills 0/4, hp 57, areas 31, ep_comp 66.28 (roll 56.68), rew 7.35 (intr 4.87), goals C4/E35/A56 | dream 23 ROLLBACK (COMP REGRESSED) eval 11.76->11.19 (d=-0.57) [K 1 RB 22]
+  m7 intrinsic: recal 4.867 (legacy capped 8.000, uncapped 17.185)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 10.00 delta -3.10 digest c583a99a73f2eba9 overlap 0
+episode 24: tic cap after 4200 tics, kills 0/4, hp 62, areas 30, ep_comp 63.75 (roll 58.80), rew 5.24 (intr 4.92), goals C14/E24/A57 | dream 24 ROLLBACK (COMP REGRESSED) eval 11.76->7.85 (d=-3.91) [K 1 RB 23]
+  m7 intrinsic: recal 4.919 (legacy capped 8.000, uncapped 18.210)
+  m7 held-out (4 seeds from 3353411584): parent 12.44 cand 6.17 delta -6.27 digest c583a99a73f2eba9 overlap 0
+episode 25: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 56.46 (roll 58.10), rew 4.86 (intr 4.86), goals C8/E32/A62 | dream 25 ROLLBACK (COMP REGRESSED) eval 12.58->4.11 (d=-8.46) [K 1 RB 24]
+  m7 intrinsic: recal 4.862 (legacy capped 8.000, uncapped 17.098)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 5.09 delta -8.01 digest c583a99a73f2eba9 overlap 0
+episode 26: tic cap after 4200 tics, kills 0/4, hp 101, areas 16, ep_comp 40.97 (roll 52.96), rew 4.98 (intr 4.68), goals C8/E33/A61 | dream 26 ROLLBACK (COMP REGRESSED) eval 12.58->10.51 (d=-2.07) [K 1 RB 25]
+  m7 intrinsic: recal 4.684 (legacy capped 8.000, uncapped 14.241)
+  m7 held-out (4 seeds from 3353411584): parent 13.13 cand 10.39 delta -2.74 digest c583a99a73f2eba9 overlap 0
+episode 27: tic cap after 4200 tics, kills 0/4, hp 100, areas 20, ep_comp 46.51 (roll 51.03), rew 3.63 (intr 4.83), goals C7/E33/A70 | dream 27 ROLLBACK (COMP REGRESSED) eval 12.58->2.01 (d=-10.57) [K 1 RB 26]
+  m7 intrinsic: recal 4.833 (legacy capped 8.000, uncapped 16.569)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.01 delta -11.09 digest c583a99a73f2eba9 overlap 0
+episode 28: tic cap after 4200 tics, kills 0/4, hp 101, areas 22, ep_comp 49.86 (roll 50.68), rew 4.72 (intr 4.87), goals C13/E32/A67 | dream 28 ROLLBACK (COMP REGRESSED) eval 12.36->2.01 (d=-10.36) [K 1 RB 27]
+  m7 intrinsic: recal 4.872 (legacy capped 8.000, uncapped 17.281)
+  m7 held-out (4 seeds from 3353411584): parent 12.85 cand 2.01 delta -10.85 digest c583a99a73f2eba9 overlap 0
+episode 29: tic cap after 4200 tics, kills 0/4, hp 102, areas 31, ep_comp 66.30 (roll 55.36), rew 5.72 (intr 4.87), goals C6/E32/A54 | dream 29 ROLLBACK (COMP REGRESSED) eval 12.71->2.22 (d=-10.49) [K 1 RB 28]
+  m7 intrinsic: recal 4.867 (legacy capped 8.000, uncapped 17.177)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.22 delta -10.88 digest c583a99a73f2eba9 overlap 0
+episode 30: tic cap after 4200 tics, kills 0/4, hp 47, areas 19, ep_comp 44.58 (roll 52.13), rew 3.78 (intr 4.81), goals C5/E32/A62 | dream 30 ROLLBACK (COMP REGRESSED) eval 12.69->2.01 (d=-10.69) [K 1 RB 29]
+  m7 intrinsic: recal 4.807 (legacy capped 8.000, uncapped 16.113)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 2.01 delta -10.52 digest c583a99a73f2eba9 overlap 0
+episode 31: tic cap after 4200 tics, kills 0/4, hp 53, areas 41, ep_comp 80.73 (roll 60.71), rew 6.48 (intr 4.86), goals C2/E36/A43 | dream 31 ROLLBACK (COMP REGRESSED) eval 12.45->6.68 (d=-5.77) [K 1 RB 30]
+  m7 intrinsic: recal 4.857 (legacy capped 8.000, uncapped 17.004)
+  m7 held-out (4 seeds from 3353411584): parent 13.13 cand 6.28 delta -6.85 digest c583a99a73f2eba9 overlap 0
+episode 32: died after 3899 tics, kills 0/4, hp 0, areas 26, ep_comp 53.11 (roll 58.43), rew 0.16 (intr 4.54), goals C7/E32/A36 | dream 32 ROLLBACK (COMP REGRESSED) eval 12.55->2.01 (d=-10.54) [K 1 RB 31]
+  m7 intrinsic: recal 4.542 (legacy capped 8.000, uncapped 12.456)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.01 delta -11.09 digest c583a99a73f2eba9 overlap 0
+episode 33: tic cap after 4200 tics, kills 0/4, hp 101, areas 23, ep_comp 51.08 (roll 56.23), rew 4.27 (intr 4.77), goals C15/E24/A61 | dream 33 ROLLBACK (COMP REGRESSED) eval 12.58->12.19 (d=-0.39) [K 1 RB 32]
+  m7 intrinsic: recal 4.772 (legacy capped 8.000, uncapped 15.539)
+  m7 held-out (4 seeds from 3353411584): parent 12.53 cand 11.21 delta -1.32 digest c583a99a73f2eba9 overlap 0
+episode 34: tic cap after 4200 tics, kills 1/4, hp 3, areas 41, ep_comp 89.20 (roll 66.12), rew 8.96 (intr 4.76), goals C5/E37/A39 | dream 34 ROLLBACK (COMP REGRESSED) eval 12.58->10.48 (d=-2.09) [K 1 RB 33]
+  m7 intrinsic: recal 4.757 (legacy capped 8.000, uncapped 15.315)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 10.14 delta -2.96 digest c583a99a73f2eba9 overlap 0
+episode 35: tic cap after 4200 tics, kills 1/4, hp 99, areas 36, ep_comp 83.21 (roll 71.25), rew 8.36 (intr 4.94), goals C8/E31/A53 | dream 35 ROLLBACK (COMP REGRESSED) eval 12.58->5.11 (d=-7.47) [K 1 RB 34]
+  m7 intrinsic: recal 4.938 (legacy capped 8.000, uncapped 18.606)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 3.82 delta -9.28 digest c583a99a73f2eba9 overlap 0
+episode 36: tic cap after 4200 tics, kills 0/4, hp 41, areas 28, ep_comp 59.42 (roll 67.70), rew 3.54 (intr 4.87), goals C5/E34/A61 | dream 36 ROLLBACK (COMP REGRESSED) eval 12.58->2.36 (d=-10.21) [K 1 RB 35]
+  m7 intrinsic: recal 4.866 (legacy capped 8.000, uncapped 17.159)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 2.36 delta -10.74 digest c583a99a73f2eba9 overlap 0
+episode 37: tic cap after 4200 tics, kills 0/4, hp 100, areas 29, ep_comp 61.53 (roll 65.85), rew 5.65 (intr 4.90), goals C5/E32/A54 | dream 37 ROLLBACK (COMP REGRESSED) eval 12.36->11.65 (d=-0.71) [K 1 RB 36]
+  m7 intrinsic: recal 4.898 (legacy capped 8.000, uncapped 17.775)
+  m7 held-out (4 seeds from 3353411584): parent 12.64 cand 8.06 delta -4.58 digest c583a99a73f2eba9 overlap 0
+episode 38: tic cap after 4200 tics, kills 0/4, hp 102, areas 25, ep_comp 55.53 (roll 62.75), rew 5.15 (intr 4.80), goals C10/E29/A62 | dream 38 ROLLBACK (COMP REGRESSED) eval 12.23->5.07 (d=-7.16) [K 1 RB 37]
+  m7 intrinsic: recal 4.803 (legacy capped 8.000, uncapped 16.050)
+  m7 held-out (4 seeds from 3353411584): parent 12.32 cand 2.50 delta -9.83 digest c583a99a73f2eba9 overlap 0
+episode 39: tic cap after 4200 tics, kills 0/4, hp 104, areas 33, ep_comp 71.00 (roll 65.23), rew 6.95 (intr 4.90), goals C11/E31/A51 | dream 39 KEEP (COMP IMPROVED) eval 11.76->12.24 (d=+0.48) [K 2 RB 37]
+  m7 intrinsic: recal 4.903 (legacy capped 8.000, uncapped 17.875)
+  m7 held-out (4 seeds from 3353411584): parent 13.10 cand 11.32 delta -1.78 digest c583a99a73f2eba9 overlap 0
+episode 40: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 62.80 (roll 64.50), rew 5.74 (intr 4.89), goals C15/E30/A68 | dream 40 ROLLBACK (COMP REGRESSED) eval 8.72->7.52 (d=-1.20) [K 2 RB 38]
+  m7 intrinsic: recal 4.885 (legacy capped 8.000, uncapped 17.526)
+  m7 held-out (4 seeds from 3353411584): parent 10.43 cand 5.99 delta -4.43 digest c583a99a73f2eba9 overlap 0
+episode 41: tic cap after 4200 tics, kills 0/4, hp 42, areas 22, ep_comp 50.12 (roll 60.19), rew 3.41 (intr 4.84), goals C20/E26/A68 | dream 41 KEEP (COMP IMPROVED) eval 9.64->14.83 (d=+5.19) [K 3 RB 38]
+  m7 intrinsic: recal 4.840 (legacy capped 8.000, uncapped 16.693)
+  m7 held-out (4 seeds from 3353411584): parent 10.19 cand 12.51 delta +2.32 digest c583a99a73f2eba9 overlap 0
+episode 42: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 51.09 (roll 57.46), rew 4.35 (intr 4.85), goals C6/E32/A61 | dream 42 KEEP (COMP IMPROVED) eval 13.63->15.71 (d=+2.08) [K 4 RB 38]
+  m7 intrinsic: recal 4.855 (legacy capped 8.000, uncapped 16.960)
+  m7 held-out (4 seeds from 3353411584): parent 8.80 cand 13.09 delta +4.29 digest c583a99a73f2eba9 overlap 0
+episode 43: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 57.25 (roll 57.39), rew 5.06 (intr 4.81), goals C5/E33/A49 | dream 43 ROLLBACK (COMP REGRESSED) eval 15.37->7.39 (d=-7.98) [K 4 RB 39]
+  m7 intrinsic: recal 4.812 (legacy capped 8.000, uncapped 16.202)
+  m7 held-out (4 seeds from 3353411584): parent 13.09 cand 7.26 delta -5.83 digest c583a99a73f2eba9 overlap 0
+episode 44: died after 3675 tics, kills 0/4, hp 0, areas 31, ep_comp 60.28 (roll 58.26), rew 0.68 (intr 4.58), goals C3/E37/A32 | dream 44 KEEP (COMP IMPROVED) eval 15.37->23.96 (d=+8.59) [K 5 RB 39]
+  m7 intrinsic: recal 4.577 (legacy capped 8.000, uncapped 12.862)
+  m7 held-out (4 seeds from 3353411584): parent 13.09 cand 14.16 delta +1.07 digest c583a99a73f2eba9 overlap 0
+episode 45: died after 2381 tics, kills 0/4, hp 0, areas 16, ep_comp 29.57 (roll 49.65), rew -4.61 (intr 4.19), goals C6/E18/A38 | dream 45 ROLLBACK (COMP REGRESSED) eval 23.96->16.46 (d=-7.50) [K 5 RB 40]
+  m7 intrinsic: recal 4.193 (legacy capped 8.000, uncapped 9.284)
+  m7 held-out (4 seeds from 3353411584): parent 14.74 cand 5.40 delta -9.34 digest c583a99a73f2eba9 overlap 0
+episode 46: tic cap after 4200 tics, kills 1/4, hp 85, areas 35, ep_comp 80.77 (roll 58.99), rew 9.39 (intr 4.71), goals C11/E29/A63 | dream 46 KEEP (COMP IMPROVED) eval 19.45->20.42 (d=+0.97) [K 6 RB 40]
+  m7 intrinsic: recal 4.712 (legacy capped 8.000, uncapped 14.634)
+  m7 held-out (4 seeds from 3353411584): parent 13.72 cand 18.78 delta +5.06 digest c583a99a73f2eba9 overlap 0
+episode 47: died after 3633 tics, kills 0/4, hp 0, areas 39, ep_comp 72.71 (roll 63.10), rew 0.72 (intr 4.58), goals C5/E31/A35 | dream 47 ROLLBACK (COMP REGRESSED) eval 20.42->4.73 (d=-15.69) [K 6 RB 41]
+  m7 intrinsic: recal 4.581 (legacy capped 8.000, uncapped 12.912)
+  m7 held-out (4 seeds from 3353411584): parent 19.42 cand 11.47 delta -7.95 digest c583a99a73f2eba9 overlap 0
+episode 48: tic cap after 4200 tics, kills 1/4, hp 76, areas 34, ep_comp 77.31 (roll 67.37), rew 8.78 (intr 4.89), goals C10/E34/A60 | dream 48 ROLLBACK (COMP REGRESSED) eval 20.42->14.89 (d=-5.53) [K 6 RB 42]
+  m7 intrinsic: recal 4.887 (legacy capped 8.000, uncapped 17.568)
+  m7 held-out (4 seeds from 3353411584): parent 22.83 cand 16.89 delta -5.94 digest c583a99a73f2eba9 overlap 0
+episode 49: tic cap after 4200 tics, kills 0/4, hp 101, areas 29, ep_comp 59.93 (roll 65.13), rew 4.64 (intr 4.84), goals C3/E36/A57 | dream 49 ROLLBACK (COMP REGRESSED) eval 20.42->19.79 (d=-0.63) [K 6 RB 43]
+  m7 intrinsic: recal 4.836 (legacy capped 8.000, uncapped 16.623)
+  m7 held-out (4 seeds from 3353411584): parent 18.78 cand 18.73 delta -0.05 digest c583a99a73f2eba9 overlap 0
+episode 50: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 56.94 (roll 62.67), rew 5.04 (intr 4.94), goals C13/E34/A61 | dream 50 ROLLBACK (COMP REGRESSED) eval 20.42->18.45 (d=-1.97) [K 6 RB 44]
+  m7 intrinsic: recal 4.940 (legacy capped 8.000, uncapped 18.642)
+  m7 held-out (4 seeds from 3353411584): parent 22.83 cand 22.02 delta -0.81 digest c583a99a73f2eba9 overlap 0
+episode 51: tic cap after 4200 tics, kills 0/4, hp 84, areas 33, ep_comp 68.90 (roll 64.54), rew 6.70 (intr 4.99), goals C13/E34/A59 | dream 51 KEEP (COMP IMPROVED) eval 20.42->20.85 (d=+0.43) [K 7 RB 44]
+  m7 intrinsic: recal 4.988 (legacy capped 8.000, uncapped 19.714)
+  m7 held-out (4 seeds from 3353411584): parent 19.42 cand 12.17 delta -7.25 digest c583a99a73f2eba9 overlap 0
+episode 52: tic cap after 4200 tics, kills 0/4, hp 53, areas 16, ep_comp 39.24 (roll 56.95), rew 2.76 (intr 4.67), goals C6/E32/A53 | dream 52 ROLLBACK (COMP REGRESSED) eval 20.85->11.86 (d=-8.99) [K 7 RB 45]
+  m7 intrinsic: recal 4.665 (legacy capped 8.000, uncapped 13.979)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 12.45 delta -1.51 digest c583a99a73f2eba9 overlap 0
+episode 53: tic cap after 4200 tics, kills 0/4, hp 103, areas 27, ep_comp 58.86 (roll 57.52), rew 5.94 (intr 4.74), goals C8/E32/A66 | dream 53 ROLLBACK (COMP REGRESSED) eval 20.48->11.08 (d=-9.39) [K 7 RB 46]
+  m7 intrinsic: recal 4.736 (legacy capped 8.000, uncapped 14.987)
+  m7 held-out (4 seeds from 3353411584): parent 12.17 cand 15.86 delta +3.69 digest c583a99a73f2eba9 overlap 0
+episode 54: tic cap after 4200 tics, kills 0/4, hp 100, areas 20, ep_comp 48.36 (roll 54.78), rew 4.33 (intr 4.73), goals C2/E33/A61 | dream 54 ROLLBACK (COMP REGRESSED) eval 20.85->17.46 (d=-3.39) [K 7 RB 47]
+  m7 intrinsic: recal 4.731 (legacy capped 8.000, uncapped 14.909)
+  m7 held-out (4 seeds from 3353411584): parent 12.17 cand 15.94 delta +3.77 digest c583a99a73f2eba9 overlap 0
+episode 55: tic cap after 4200 tics, kills 0/4, hp 101, areas 27, ep_comp 58.88 (roll 56.01), rew 5.67 (intr 4.92), goals C12/E29/A65 | dream 55 ROLLBACK (COMP REGRESSED) eval 20.48->10.83 (d=-9.65) [K 7 RB 48]
+  m7 intrinsic: recal 4.924 (legacy capped 8.000, uncapped 18.307)
+  m7 held-out (4 seeds from 3353411584): parent 12.17 cand 4.44 delta -7.72 digest c583a99a73f2eba9 overlap 0
+episode 56: tic cap after 4200 tics, kills 1/4, hp 51, areas 26, ep_comp 66.14 (roll 59.05), rew 9.30 (intr 4.77), goals C9/E33/A50 | dream 56 ROLLBACK (COMP REGRESSED) eval 20.85->10.54 (d=-10.31) [K 7 RB 49]
+  m7 intrinsic: recal 4.768 (legacy capped 8.000, uncapped 15.474)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 15.49 delta +1.53 digest c583a99a73f2eba9 overlap 0
+episode 57: tic cap after 4200 tics, kills 0/4, hp 44, areas 21, ep_comp 50.04 (roll 56.34), rew 3.31 (intr 4.85), goals C5/E39/A63 | dream 57 ROLLBACK (COMP REGRESSED) eval 20.85->12.44 (d=-8.41) [K 7 RB 50]
+  m7 intrinsic: recal 4.855 (legacy capped 8.000, uncapped 16.953)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 9.53 delta -4.43 digest c583a99a73f2eba9 overlap 0
+episode 58: tic cap after 4200 tics, kills 1/4, hp 99, areas 32, ep_comp 74.64 (roll 61.83), rew 7.96 (intr 4.90), goals C9/E35/A67 | dream 58 ROLLBACK (COMP REGRESSED) eval 20.85->13.89 (d=-6.97) [K 7 RB 51]
+  m7 intrinsic: recal 4.901 (legacy capped 8.000, uncapped 17.829)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 12.62 delta -1.34 digest c583a99a73f2eba9 overlap 0
+episode 59: died after 4083 tics, kills 0/4, hp 0, areas 47, ep_comp 88.03 (roll 69.69), rew 0.60 (intr 4.79), goals C12/E31/A59 | dream 59 ROLLBACK (COMP REGRESSED) eval 20.85->16.69 (d=-4.16) [K 7 RB 52]
+  m7 intrinsic: recal 4.792 (legacy capped 8.000, uncapped 15.864)
+  m7 held-out (4 seeds from 3353411584): parent 12.17 cand 15.38 delta +3.21 digest c583a99a73f2eba9 overlap 0
+episode 60: tic cap after 4200 tics, kills 0/4, hp 103, areas 23, ep_comp 52.39 (roll 64.50), rew 4.90 (intr 4.85), goals C9/E31/A55 | dream 60 ROLLBACK (COMP REGRESSED) eval 20.85->6.94 (d=-13.91) [K 7 RB 53]
+  m7 intrinsic: recal 4.848 (legacy capped 8.000, uncapped 16.835)
+  m7 held-out (4 seeds from 3353411584): parent 12.17 cand 11.06 delta -1.11 digest c583a99a73f2eba9 overlap 0
+episode 61: tic cap after 4200 tics, kills 0/4, hp 43, areas 30, ep_comp 62.06 (roll 63.77), rew 3.63 (intr 4.89), goals C10/E24/A54 | dream 61 ROLLBACK (COMP REGRESSED) eval 20.85->9.05 (d=-11.80) [K 7 RB 54]
+  m7 intrinsic: recal 4.893 (legacy capped 8.000, uncapped 17.675)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 12.19 delta -1.78 digest c583a99a73f2eba9 overlap 0
+episode 62: tic cap after 4200 tics, kills 0/4, hp 65, areas 23, ep_comp 52.03 (roll 60.25), rew 4.13 (intr 4.81), goals C7/E32/A70 | dream 62 ROLLBACK (COMP REGRESSED) eval 20.48->13.38 (d=-7.10) [K 7 RB 55]
+  m7 intrinsic: recal 4.807 (legacy capped 8.000, uncapped 16.120)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 12.70 delta -1.26 digest c583a99a73f2eba9 overlap 0
+episode 63: tic cap after 4200 tics, kills 0/4, hp 87, areas 30, ep_comp 64.09 (roll 61.40), rew 6.56 (intr 4.74), goals C3/E32/A49 | dream 63 KEEP (COMP IMPROVED) eval 20.85->22.11 (d=+1.26) [K 8 RB 55]
+  m7 intrinsic: recal 4.740 (legacy capped 8.000, uncapped 15.048)
+  m7 held-out (4 seeds from 3353411584): parent 13.96 cand 22.76 delta +8.80 digest c583a99a73f2eba9 overlap 0
+episode 64: tic cap after 4200 tics, kills 1/4, hp 27, areas 34, ep_comp 78.23 (roll 66.45), rew 7.73 (intr 4.66), goals C4/E36/A42 | dream 64 ROLLBACK (COMP REGRESSED) eval 20.63->9.98 (d=-10.65) [K 8 RB 56]
+  m7 intrinsic: recal 4.657 (legacy capped 8.000, uncapped 13.866)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 15.45 delta -7.32 digest c583a99a73f2eba9 overlap 0
+episode 65: died after 4101 tics, kills 0/4, hp 0, areas 37, ep_comp 70.93 (roll 67.79), rew 0.72 (intr 4.66), goals C6/E34/A36 | dream 65 ROLLBACK (COMP REGRESSED) eval 20.63->5.32 (d=-15.31) [K 8 RB 57]
+  m7 intrinsic: recal 4.662 (legacy capped 8.000, uncapped 13.939)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 3.51 delta -19.26 digest c583a99a73f2eba9 overlap 0
+episode 66: tic cap after 4200 tics, kills 0/4, hp 35, areas 35, ep_comp 73.71 (roll 69.57), rew 4.97 (intr 4.89), goals C9/E31/A53 | dream 66 ROLLBACK (COMP REGRESSED) eval 22.11->8.05 (d=-14.06) [K 8 RB 58]
+  m7 intrinsic: recal 4.886 (legacy capped 8.000, uncapped 17.551)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 0.77 delta -22.00 digest c583a99a73f2eba9 overlap 0
+episode 67: tic cap after 4200 tics, kills 0/4, hp 69, areas 41, ep_comp 80.53 (roll 72.86), rew 5.70 (intr 4.84), goals C8/E31/A53 | dream 67 ROLLBACK (COMP REGRESSED) eval 22.11->9.00 (d=-13.11) [K 8 RB 59]
+  m7 intrinsic: recal 4.837 (legacy capped 8.000, uncapped 16.632)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 13.81 delta -8.95 digest c583a99a73f2eba9 overlap 0
+episode 68: tic cap after 4200 tics, kills 0/4, hp 47, areas 39, ep_comp 77.14 (roll 74.14), rew 5.37 (intr 4.84), goals C6/E29/A41 | dream 68 ROLLBACK (COMP REGRESSED) eval 20.63->3.71 (d=-16.92) [K 8 RB 60]
+  m7 intrinsic: recal 4.841 (legacy capped 8.000, uncapped 16.704)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 4.53 delta -16.85 digest c583a99a73f2eba9 overlap 0
+episode 69: tic cap after 4200 tics, kills 0/4, hp 42, areas 23, ep_comp 50.15 (roll 66.94), rew 4.80 (intr 4.62), goals C4/E35/A48 | dream 69 ROLLBACK (COMP REGRESSED) eval 20.63->8.26 (d=-12.37) [K 8 RB 61]
+  m7 intrinsic: recal 4.616 (legacy capped 8.000, uncapped 13.344)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 14.91 delta -7.85 digest c583a99a73f2eba9 overlap 0
+episode 70: tic cap after 4200 tics, kills 0/4, hp 20, areas 23, ep_comp 50.03 (roll 61.87), rew 2.29 (intr 4.51), goals C4/E28/A26 | dream 70 ROLLBACK (COMP REGRESSED) eval 20.63->11.90 (d=-8.73) [K 8 RB 62]
+  m7 intrinsic: recal 4.507 (legacy capped 8.000, uncapped 12.078)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 11.60 delta -9.78 digest c583a99a73f2eba9 overlap 0
+episode 71: tic cap after 4200 tics, kills 0/4, hp 101, areas 24, ep_comp 52.56 (roll 59.08), rew 4.63 (intr 4.83), goals C6/E33/A73 | dream 71 ROLLBACK (COMP REGRESSED) eval 20.63->6.98 (d=-13.65) [K 8 RB 63]
+  m7 intrinsic: recal 4.832 (legacy capped 8.000, uncapped 16.557)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.38 delta -15.38 digest c583a99a73f2eba9 overlap 0
+episode 72: tic cap after 4200 tics, kills 0/4, hp 4, areas 31, ep_comp 65.85 (roll 61.11), rew 5.80 (intr 4.49), goals C8/E32/A30 | dream 72 ROLLBACK (COMP REGRESSED) eval 22.11->-0.99 (d=-23.10) [K 8 RB 64]
+  m7 intrinsic: recal 4.490 (legacy capped 8.000, uncapped 11.896)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 5.24 delta -16.14 digest c583a99a73f2eba9 overlap 0
+episode 73: tic cap after 4200 tics, kills 0/4, hp 101, areas 21, ep_comp 49.95 (roll 57.76), rew 4.86 (intr 4.86), goals C4/E33/A50 | dream 73 ROLLBACK (COMP REGRESSED) eval 22.11->8.15 (d=-13.96) [K 8 RB 65]
+  m7 intrinsic: recal 4.861 (legacy capped 8.000, uncapped 17.071)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.36 delta -15.40 digest c583a99a73f2eba9 overlap 0
+episode 74: tic cap after 4200 tics, kills 0/4, hp 102, areas 35, ep_comp 70.56 (roll 61.60), rew 6.34 (intr 4.99), goals C12/E32/A76 | dream 74 ROLLBACK (COMP REGRESSED) eval 20.63->2.08 (d=-18.55) [K 8 RB 66]
+  m7 intrinsic: recal 4.986 (legacy capped 8.000, uncapped 19.677)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 2.31 delta -20.45 digest c583a99a73f2eba9 overlap 0
+episode 75: tic cap after 4200 tics, kills 0/4, hp 100, areas 18, ep_comp 42.73 (roll 55.94), rew 3.80 (intr 4.75), goals C12/E31/A71 | dream 75 ROLLBACK (COMP REGRESSED) eval 22.34->3.88 (d=-18.46) [K 8 RB 67]
+  m7 intrinsic: recal 4.751 (legacy capped 8.000, uncapped 15.210)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 0.92 delta -20.46 digest c583a99a73f2eba9 overlap 0
+episode 76: tic cap after 4200 tics, kills 0/4, hp 100, areas 20, ep_comp 46.74 (roll 53.18), rew 4.57 (intr 4.77), goals C7/E33/A65 | dream 76 ROLLBACK (COMP REGRESSED) eval 20.63->11.21 (d=-9.42) [K 8 RB 68]
+  m7 intrinsic: recal 4.773 (legacy capped 8.000, uncapped 15.564)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 5.28 delta -16.10 digest c583a99a73f2eba9 overlap 0
+episode 77: tic cap after 4200 tics, kills 0/4, hp 102, areas 14, ep_comp 39.83 (roll 49.18), rew 4.14 (intr 4.69), goals C11/E33/A59 | dream 77 ROLLBACK (COMP REGRESSED) eval 22.11->4.49 (d=-17.62) [K 8 RB 69]
+  m7 intrinsic: recal 4.691 (legacy capped 8.000, uncapped 14.338)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 6.66 delta -16.11 digest c583a99a73f2eba9 overlap 0
+episode 78: tic cap after 4200 tics, kills 0/4, hp 50, areas 22, ep_comp 49.97 (roll 49.41), rew 3.24 (intr 4.84), goals C9/E31/A53 | dream 78 ROLLBACK (COMP REGRESSED) eval 22.11->3.43 (d=-18.69) [K 8 RB 70]
+  m7 intrinsic: recal 4.842 (legacy capped 8.000, uncapped 16.720)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 10.28 delta -11.09 digest c583a99a73f2eba9 overlap 0
+episode 79: tic cap after 4200 tics, kills 0/4, hp 101, areas 14, ep_comp 37.95 (roll 45.97), rew 4.42 (intr 4.62), goals C13/E32/A66 | dream 79 ROLLBACK (COMP REGRESSED) eval 22.11->9.22 (d=-12.89) [K 8 RB 71]
+  m7 intrinsic: recal 4.619 (legacy capped 8.000, uncapped 13.382)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 9.25 delta -12.13 digest c583a99a73f2eba9 overlap 0
+episode 80: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 62.55 (roll 50.95), rew 5.25 (intr 4.85), goals C13/E28/A65 | dream 80 ROLLBACK (COMP REGRESSED) eval 22.11->1.05 (d=-21.06) [K 8 RB 72]
+  m7 intrinsic: recal 4.850 (legacy capped 8.000, uncapped 16.878)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 1.34 delta -20.04 digest c583a99a73f2eba9 overlap 0
+episode 81: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 66.67 (roll 55.66), rew 6.03 (intr 4.83), goals C5/E30/A48 | dream 81 ROLLBACK (COMP REGRESSED) eval 23.83->18.62 (d=-5.21) [K 8 RB 73]
+  m7 intrinsic: recal 4.828 (legacy capped 8.000, uncapped 16.486)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.62 delta -15.15 digest c583a99a73f2eba9 overlap 0
+episode 82: tic cap after 4200 tics, kills 0/4, hp 101, areas 12, ep_comp 33.07 (roll 48.88), rew 3.16 (intr 4.66), goals C11/E30/A61 | dream 82 ROLLBACK (COMP REGRESSED) eval 20.63->17.15 (d=-3.48) [K 8 RB 74]
+  m7 intrinsic: recal 4.665 (legacy capped 8.000, uncapped 13.976)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 15.19 delta -6.19 digest c583a99a73f2eba9 overlap 0
+episode 83: tic cap after 4200 tics, kills 0/4, hp 82, areas 23, ep_comp 53.36 (roll 50.23), rew 5.16 (intr 4.78), goals C6/E33/A67 | dream 83 ROLLBACK (COMP REGRESSED) eval 22.11->10.29 (d=-11.83) [K 8 RB 75]
+  m7 intrinsic: recal 4.776 (legacy capped 8.000, uncapped 15.609)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 14.98 delta -6.40 digest c583a99a73f2eba9 overlap 0
+episode 84: tic cap after 4200 tics, kills 0/4, hp 100, areas 21, ep_comp 48.40 (roll 49.68), rew 4.25 (intr 4.75), goals C8/E31/A60 | dream 84 ROLLBACK (COMP REGRESSED) eval 22.11->11.52 (d=-10.59) [K 8 RB 76]
+  m7 intrinsic: recal 4.750 (legacy capped 8.000, uncapped 15.200)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 11.91 delta -9.47 digest c583a99a73f2eba9 overlap 0
+episode 85: tic cap after 4200 tics, kills 0/4, hp 102, areas 22, ep_comp 49.30 (roll 49.56), rew 4.08 (intr 4.73), goals C8/E29/A44 | dream 85 ROLLBACK (COMP REGRESSED) eval 22.11->10.34 (d=-11.78) [K 8 RB 77]
+  m7 intrinsic: recal 4.728 (legacy capped 8.000, uncapped 14.869)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 13.08 delta -8.29 digest c583a99a73f2eba9 overlap 0
+episode 86: tic cap after 4200 tics, kills 0/4, hp 102, areas 23, ep_comp 51.64 (roll 50.19), rew 4.61 (intr 4.76), goals C9/E32/A63 | dream 86 ROLLBACK (COMP REGRESSED) eval 20.63->9.18 (d=-11.45) [K 8 RB 78]
+  m7 intrinsic: recal 4.764 (legacy capped 8.000, uncapped 15.411)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 10.59 delta -12.17 digest c583a99a73f2eba9 overlap 0
+episode 87: tic cap after 4200 tics, kills 0/4, hp 54, areas 32, ep_comp 63.85 (roll 54.29), rew 3.51 (intr 4.78), goals C5/E34/A51 | dream 87 ROLLBACK (COMP REGRESSED) eval 22.34->10.01 (d=-12.33) [K 8 RB 79]
+  m7 intrinsic: recal 4.785 (legacy capped 8.000, uncapped 15.746)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 5.59 delta -17.17 digest c583a99a73f2eba9 overlap 0
+episode 88: tic cap after 4200 tics, kills 0/4, hp 102, areas 22, ep_comp 50.62 (roll 53.18), rew 4.58 (intr 4.83), goals C11/E31/A57 | dream 88 ROLLBACK (COMP REGRESSED) eval 23.83->6.06 (d=-17.77) [K 8 RB 80]
+  m7 intrinsic: recal 4.835 (legacy capped 8.000, uncapped 16.600)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 6.64 delta -14.74 digest c583a99a73f2eba9 overlap 0
+episode 89: tic cap after 4200 tics, kills 0/4, hp 100, areas 29, ep_comp 60.85 (roll 55.49), rew 4.92 (intr 4.72), goals C2/E32/A51 | dream 89 ROLLBACK (COMP REGRESSED) eval 22.11->18.40 (d=-3.72) [K 8 RB 81]
+  m7 intrinsic: recal 4.723 (legacy capped 8.000, uncapped 14.791)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 20.28 delta -1.09 digest c583a99a73f2eba9 overlap 0
+episode 90: tic cap after 4200 tics, kills 0/4, hp 24, areas 32, ep_comp 68.06 (roll 59.26), rew 6.29 (intr 4.75), goals C3/E40/A50 | dream 90 ROLLBACK (COMP REGRESSED) eval 22.11->4.44 (d=-17.68) [K 8 RB 82]
+  m7 intrinsic: recal 4.748 (legacy capped 8.000, uncapped 15.166)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 5.81 delta -15.57 digest c583a99a73f2eba9 overlap 0
+episode 91: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 52.08 (roll 57.10), rew 4.74 (intr 4.89), goals C8/E29/A61 | dream 91 ROLLBACK (COMP REGRESSED) eval 23.83->8.07 (d=-15.76) [K 8 RB 83]
+  m7 intrinsic: recal 4.889 (legacy capped 8.000, uncapped 17.597)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 4.29 delta -17.08 digest c583a99a73f2eba9 overlap 0
+episode 92: tic cap after 4200 tics, kills 1/4, hp 89, areas 44, ep_comp 93.25 (roll 67.95), rew 9.23 (intr 4.96), goals C8/E29/A46 | dream 92 ROLLBACK (COMP REGRESSED) eval 20.63->7.38 (d=-13.25) [K 8 RB 84]
+  m7 intrinsic: recal 4.965 (legacy capped 8.000, uncapped 19.179)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 7.34 delta -14.04 digest c583a99a73f2eba9 overlap 0
+episode 93: tic cap after 4200 tics, kills 0/4, hp 101, areas 21, ep_comp 47.96 (roll 61.95), rew 4.54 (intr 4.79), goals C8/E30/A62 | dream 93 ROLLBACK (COMP REGRESSED) eval 23.83->12.22 (d=-11.61) [K 8 RB 85]
+  m7 intrinsic: recal 4.788 (legacy capped 8.000, uncapped 15.810)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 9.91 delta -11.47 digest c583a99a73f2eba9 overlap 0
+episode 94: tic cap after 4200 tics, kills 0/4, hp 101, areas 20, ep_comp 47.21 (roll 57.53), rew 4.48 (intr 4.68), goals C8/E28/A59 | dream 94 ROLLBACK (COMP REGRESSED) eval 22.11->1.65 (d=-20.46) [K 8 RB 86]
+  m7 intrinsic: recal 4.680 (legacy capped 8.000, uncapped 14.185)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 1.29 delta -20.08 digest c583a99a73f2eba9 overlap 0
+episode 95: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 68.60 (roll 60.85), rew 6.67 (intr 5.02), goals C10/E30/A54 | dream 95 ROLLBACK (COMP REGRESSED) eval 22.34->13.86 (d=-8.48) [K 8 RB 87]
+  m7 intrinsic: recal 5.019 (legacy capped 8.000, uncapped 20.475)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 1.42 delta -19.95 digest c583a99a73f2eba9 overlap 0
+episode 96: tic cap after 4200 tics, kills 0/4, hp 101, areas 34, ep_comp 69.70 (roll 63.51), rew 6.13 (intr 4.98), goals C9/E32/A66 | dream 96 ROLLBACK (COMP REGRESSED) eval 20.63->16.30 (d=-4.33) [K 8 RB 88]
+  m7 intrinsic: recal 4.979 (legacy capped 8.000, uncapped 19.503)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 17.33 delta -5.43 digest c583a99a73f2eba9 overlap 0
+episode 97: died after 3831 tics, kills 0/4, hp 0, areas 24, ep_comp 50.52 (roll 59.61), rew -0.43 (intr 4.52), goals C7/E36/A38 | dream 97 ROLLBACK (COMP REGRESSED) eval 20.63->14.53 (d=-6.10) [K 8 RB 89]
+  m7 intrinsic: recal 4.516 (legacy capped 8.000, uncapped 12.175)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 17.86 delta -3.51 digest c583a99a73f2eba9 overlap 0
+episode 98: tic cap after 4200 tics, kills 1/4, hp 51, areas 38, ep_comp 84.12 (roll 66.96), rew 10.39 (intr 4.85), goals C6/E34/A43 | dream 98 ROLLBACK (COMP REGRESSED) eval 22.11->10.82 (d=-11.29) [K 8 RB 90]
+  m7 intrinsic: recal 4.847 (legacy capped 8.000, uncapped 16.811)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 7.70 delta -13.67 digest c583a99a73f2eba9 overlap 0
+episode 99: tic cap after 4200 tics, kills 1/4, hp 34, areas 25, ep_comp 63.25 (roll 65.85), rew 6.89 (intr 4.74), goals C5/E39/A43 | dream 99 ROLLBACK (COMP REGRESSED) eval 22.11->9.57 (d=-12.55) [K 8 RB 91]
+  m7 intrinsic: recal 4.737 (legacy capped 8.000, uncapped 15.006)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 4.69 delta -16.68 digest c583a99a73f2eba9 overlap 0
+episode 100: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 53.61 (roll 62.18), rew 5.04 (intr 4.84), goals C8/E31/A58 | dream 100 ROLLBACK (COMP REGRESSED) eval 23.83->16.25 (d=-7.58) [K 8 RB 92]
+  m7 intrinsic: recal 4.841 (legacy capped 8.000, uncapped 16.699)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 15.95 delta -5.42 digest c583a99a73f2eba9 overlap 0
+episode 101: tic cap after 4200 tics, kills 0/4, hp 103, areas 40, ep_comp 80.71 (roll 67.74), rew 7.32 (intr 5.02), goals C10/E28/A53 | dream 101 ROLLBACK (COMP REGRESSED) eval 22.11->8.28 (d=-13.84) [K 8 RB 93]
+  m7 intrinsic: recal 5.019 (legacy capped 8.000, uncapped 20.462)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 2.51 delta -18.86 digest c583a99a73f2eba9 overlap 0
+episode 102: tic cap after 4200 tics, kills 0/4, hp 74, areas 24, ep_comp 54.56 (roll 63.79), rew 4.61 (intr 4.80), goals C3/E31/A47 | dream 102 ROLLBACK (COMP REGRESSED) eval 20.63->15.29 (d=-5.34) [K 8 RB 94]
+  m7 intrinsic: recal 4.796 (legacy capped 8.000, uncapped 15.938)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 12.66 delta -10.11 digest c583a99a73f2eba9 overlap 0
+episode 103: tic cap after 4200 tics, kills 0/4, hp 103, areas 22, ep_comp 51.39 (roll 60.07), rew 5.29 (intr 4.74), goals C6/E34/A57 | dream 103 ROLLBACK (COMP REGRESSED) eval 23.83->11.58 (d=-12.24) [K 8 RB 95]
+  m7 intrinsic: recal 4.738 (legacy capped 8.000, uncapped 15.019)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 10.75 delta -10.62 digest c583a99a73f2eba9 overlap 0
+episode 104: tic cap after 4200 tics, kills 0/4, hp 101, areas 33, ep_comp 66.60 (roll 62.03), rew 5.88 (intr 4.93), goals C7/E31/A63 | dream 104 ROLLBACK (COMP REGRESSED) eval 22.34->9.77 (d=-12.57) [K 8 RB 96]
+  m7 intrinsic: recal 4.926 (legacy capped 8.000, uncapped 18.352)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 8.83 delta -13.93 digest c583a99a73f2eba9 overlap 0
+episode 105: tic cap after 4200 tics, kills 0/4, hp 100, areas 15, ep_comp 39.79 (roll 55.36), rew 4.20 (intr 4.80), goals C5/E33/A56 | dream 105 ROLLBACK (COMP REGRESSED) eval 22.34->7.84 (d=-14.50) [K 8 RB 97]
+  m7 intrinsic: recal 4.803 (legacy capped 8.000, uncapped 16.052)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 7.08 delta -14.29 digest c583a99a73f2eba9 overlap 0
+episode 106: tic cap after 4200 tics, kills 0/4, hp 86, areas 22, ep_comp 49.89 (roll 53.72), rew 4.12 (intr 4.87), goals C8/E30/A61 | dream 106 ROLLBACK (COMP REGRESSED) eval 20.63->0.87 (d=-19.76) [K 8 RB 98]
+  m7 intrinsic: recal 4.871 (legacy capped 8.000, uncapped 17.255)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 1.29 delta -20.09 digest c583a99a73f2eba9 overlap 0
+episode 107: tic cap after 4200 tics, kills 1/4, hp 61, areas 32, ep_comp 74.50 (roll 59.95), rew 9.30 (intr 4.66), goals C9/E30/A52 | dream 107 ROLLBACK (COMP REGRESSED) eval 22.11->7.44 (d=-14.67) [K 8 RB 99]
+  m7 intrinsic: recal 4.661 (legacy capped 8.000, uncapped 13.927)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 6.15 delta -15.23 digest c583a99a73f2eba9 overlap 0
+episode 108: tic cap after 4200 tics, kills 0/4, hp 42, areas 13, ep_comp 36.31 (roll 52.86), rew 2.15 (intr 4.63), goals C5/E37/A57 | dream 108 ROLLBACK (COMP REGRESSED) eval 20.63->0.77 (d=-19.86) [K 8 RB 100]
+  m7 intrinsic: recal 4.626 (legacy capped 8.000, uncapped 13.468)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 5.86 delta -15.51 digest c583a99a73f2eba9 overlap 0
+episode 109: tic cap after 4200 tics, kills 0/4, hp 102, areas 26, ep_comp 56.12 (roll 53.84), rew 5.09 (intr 4.79), goals C7/E30/A61 | dream 109 ROLLBACK (COMP REGRESSED) eval 22.34->0.81 (d=-21.54) [K 8 RB 101]
+  m7 intrinsic: recal 4.785 (legacy capped 8.000, uncapped 15.753)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 1.29 delta -20.09 digest c583a99a73f2eba9 overlap 0
+episode 110: tic cap after 4200 tics, kills 0/4, hp 104, areas 40, ep_comp 81.45 (roll 62.12), rew 7.88 (intr 5.03), goals C11/E28/A58 | dream 110 ROLLBACK (COMP REGRESSED) eval 23.83->17.19 (d=-6.64) [K 8 RB 102]
+  m7 intrinsic: recal 5.029 (legacy capped 8.000, uncapped 20.714)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 9.30 delta -13.46 digest c583a99a73f2eba9 overlap 0
+episode 111: tic cap after 4200 tics, kills 0/4, hp 100, areas 34, ep_comp 67.07 (roll 63.61), rew 5.50 (intr 4.95), goals C5/E36/A58 | dream 111 ROLLBACK (COMP REGRESSED) eval 22.11->11.28 (d=-10.83) [K 8 RB 103]
+  m7 intrinsic: recal 4.948 (legacy capped 8.000, uncapped 18.820)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 5.06 delta -16.32 digest c583a99a73f2eba9 overlap 0
+episode 112: tic cap after 4200 tics, kills 0/4, hp 69, areas 22, ep_comp 49.42 (roll 59.35), rew 3.09 (intr 4.81), goals C11/E33/A63 | dream 112 ROLLBACK (COMP REGRESSED) eval 22.34->8.14 (d=-14.21) [K 8 RB 104]
+  m7 intrinsic: recal 4.806 (legacy capped 8.000, uncapped 16.104)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 13.32 delta -9.45 digest c583a99a73f2eba9 overlap 0
+episode 113: tic cap after 4200 tics, kills 1/4, hp 44, areas 52, ep_comp 107.67 (roll 73.85), rew 9.86 (intr 4.95), goals C12/E28/A43 | dream 113 ROLLBACK (COMP REGRESSED) eval 22.34->9.19 (d=-13.15) [K 8 RB 105]
+  m7 intrinsic: recal 4.955 (legacy capped 8.000, uncapped 18.957)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 9.79 delta -12.97 digest c583a99a73f2eba9 overlap 0
+episode 114: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 63.69 (roll 70.80), rew 5.74 (intr 4.99), goals C9/E32/A66 | dream 114 ROLLBACK (COMP REGRESSED) eval 22.11->-0.00 (d=-22.12) [K 8 RB 106]
+  m7 intrinsic: recal 4.988 (legacy capped 8.000, uncapped 19.721)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand -0.76 delta -22.13 digest c583a99a73f2eba9 overlap 0
+episode 115: tic cap after 4200 tics, kills 0/4, hp 102, areas 21, ep_comp 50.49 (roll 64.71), rew 5.31 (intr 4.86), goals C7/E34/A64 | dream 115 ROLLBACK (COMP REGRESSED) eval 22.34->10.68 (d=-11.66) [K 8 RB 107]
+  m7 intrinsic: recal 4.860 (legacy capped 8.000, uncapped 17.050)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.72 delta -15.04 digest c583a99a73f2eba9 overlap 0
+episode 116: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 47.76 (roll 59.62), rew 4.05 (intr 4.70), goals C4/E31/A40 | dream 116 ROLLBACK (COMP REGRESSED) eval 20.63->8.06 (d=-12.57) [K 8 RB 108]
+  m7 intrinsic: recal 4.702 (legacy capped 8.000, uncapped 14.491)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 7.15 delta -14.22 digest c583a99a73f2eba9 overlap 0
+episode 117: tic cap after 4200 tics, kills 0/4, hp 54, areas 43, ep_comp 84.22 (roll 67.00), rew 7.24 (intr 4.88), goals C4/E33/A49 | dream 117 ROLLBACK (COMP REGRESSED) eval 22.34->11.51 (d=-10.84) [K 8 RB 109]
+  m7 intrinsic: recal 4.879 (legacy capped 8.000, uncapped 17.415)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 14.75 delta -6.63 digest c583a99a73f2eba9 overlap 0
+episode 118: tic cap after 4200 tics, kills 0/4, hp 51, areas 40, ep_comp 81.34 (roll 71.31), rew 5.78 (intr 4.90), goals C9/E30/A49 | dream 118 ROLLBACK (COMP REGRESSED) eval 20.63->11.77 (d=-8.86) [K 8 RB 110]
+  m7 intrinsic: recal 4.896 (legacy capped 8.000, uncapped 17.733)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 15.12 delta -6.25 digest c583a99a73f2eba9 overlap 0
+episode 119: tic cap after 4200 tics, kills 0/4, hp 101, areas 28, ep_comp 60.19 (roll 67.97), rew 5.61 (intr 4.91), goals C3/E36/A55 | dream 119 ROLLBACK (COMP REGRESSED) eval 20.63->7.06 (d=-13.57) [K 8 RB 111]
+  m7 intrinsic: recal 4.914 (legacy capped 8.000, uncapped 18.104)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 12.66 delta -8.71 digest c583a99a73f2eba9 overlap 0
+episode 120: tic cap after 4200 tics, kills 0/4, hp 83, areas 23, ep_comp 53.99 (roll 63.78), rew 5.51 (intr 4.82), goals C7/E32/A47 | dream 120 ROLLBACK (COMP REGRESSED) eval 22.34->17.86 (d=-4.48) [K 8 RB 112]
+  m7 intrinsic: recal 4.820 (legacy capped 8.000, uncapped 16.339)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 17.34 delta -4.03 digest c583a99a73f2eba9 overlap 0
+episode 121: tic cap after 4200 tics, kills 0/4, hp 64, areas 16, ep_comp 41.82 (roll 57.19), rew 3.01 (intr 4.70), goals C6/E33/A59 | dream 121 ROLLBACK (COMP REGRESSED) eval 22.34->11.11 (d=-11.23) [K 8 RB 113]
+  m7 intrinsic: recal 4.697 (legacy capped 8.000, uncapped 14.418)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.60 delta -15.16 digest c583a99a73f2eba9 overlap 0
+episode 122: tic cap after 4200 tics, kills 0/4, hp 101, areas 43, ep_comp 82.50 (roll 64.78), rew 6.85 (intr 5.05), goals C5/E33/A55 | dream 122 ROLLBACK (COMP REGRESSED) eval 22.34->18.86 (d=-3.48) [K 8 RB 114]
+  m7 intrinsic: recal 5.054 (legacy capped 8.000, uncapped 21.379)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 17.43 delta -3.94 digest c583a99a73f2eba9 overlap 0
+episode 123: tic cap after 4200 tics, kills 0/4, hp 42, areas 30, ep_comp 62.33 (roll 64.05), rew 3.96 (intr 4.92), goals C5/E34/A59 | dream 123 ROLLBACK (COMP REGRESSED) eval 20.63->8.76 (d=-11.87) [K 8 RB 115]
+  m7 intrinsic: recal 4.924 (legacy capped 8.000, uncapped 18.312)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 7.66 delta -15.10 digest c583a99a73f2eba9 overlap 0
+episode 124: tic cap after 4200 tics, kills 1/4, hp 37, areas 30, ep_comp 74.21 (roll 67.09), rew 8.85 (intr 4.87), goals C9/E36/A52 | dream 124 ROLLBACK (COMP REGRESSED) eval 22.11->16.36 (d=-5.76) [K 8 RB 116]
+  m7 intrinsic: recal 4.870 (legacy capped 8.000, uncapped 17.236)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 16.38 delta -4.99 digest c583a99a73f2eba9 overlap 0
+episode 125: tic cap after 4200 tics, kills 0/4, hp 44, areas 37, ep_comp 72.94 (roll 68.85), rew 5.12 (intr 4.87), goals C5/E32/A60 | dream 125 ROLLBACK (COMP REGRESSED) eval 22.11->12.47 (d=-9.65) [K 8 RB 117]
+  m7 intrinsic: recal 4.867 (legacy capped 8.000, uncapped 17.175)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 5.71 delta -17.05 digest c583a99a73f2eba9 overlap 0
+episode 126: tic cap after 4200 tics, kills 0/4, hp 101, areas 17, ep_comp 42.90 (roll 61.06), rew 4.21 (intr 4.81), goals C3/E34/A55 | dream 126 ROLLBACK (COMP REGRESSED) eval 22.34->21.96 (d=-0.38) [K 8 RB 118]
+  m7 intrinsic: recal 4.814 (legacy capped 8.000, uncapped 16.245)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 21.94 delta +0.57 digest c583a99a73f2eba9 overlap 0
+episode 127: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 58.11 (roll 60.18), rew 5.37 (intr 4.97), goals C11/E32/A67 | dream 127 ROLLBACK (COMP REGRESSED) eval 23.83->14.60 (d=-9.23) [K 8 RB 119]
+  m7 intrinsic: recal 4.970 (legacy capped 8.000, uncapped 19.308)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 17.80 delta -4.96 digest c583a99a73f2eba9 overlap 0
+episode 128: tic cap after 4200 tics, kills 1/4, hp 75, areas 48, ep_comp 102.05 (roll 72.74), rew 10.62 (intr 5.00), goals C15/E28/A63 | dream 128 ROLLBACK (COMP REGRESSED) eval 20.63->19.53 (d=-1.10) [K 8 RB 120]
+  m7 intrinsic: recal 5.000 (legacy capped 8.000, uncapped 19.994)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 19.18 delta -2.19 digest c583a99a73f2eba9 overlap 0
+episode 129: tic cap after 4200 tics, kills 0/4, hp 100, areas 19, ep_comp 41.35 (roll 63.32), rew 2.81 (intr 4.71), goals C7/E34/A61 | dream 129 ROLLBACK (COMP REGRESSED) eval 23.83->12.65 (d=-11.18) [K 8 RB 121]
+  m7 intrinsic: recal 4.708 (legacy capped 8.000, uncapped 14.574)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 11.44 delta -9.94 digest c583a99a73f2eba9 overlap 0
+episode 130: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 53.92 (roll 60.50), rew 4.30 (intr 4.90), goals C4/E37/A62 | dream 130 ROLLBACK (COMP REGRESSED) eval 22.11->11.54 (d=-10.57) [K 8 RB 122]
+  m7 intrinsic: recal 4.896 (legacy capped 8.000, uncapped 17.743)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 13.80 delta -7.58 digest c583a99a73f2eba9 overlap 0
+episode 131: tic cap after 4200 tics, kills 0/4, hp 101, areas 16, ep_comp 40.72 (roll 54.57), rew 3.59 (intr 4.79), goals C7/E36/A55 | dream 131 ROLLBACK (COMP REGRESSED) eval 22.11->11.75 (d=-10.36) [K 8 RB 123]
+  m7 intrinsic: recal 4.786 (legacy capped 8.000, uncapped 15.770)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 11.58 delta -11.19 digest c583a99a73f2eba9 overlap 0
+episode 132: tic cap after 4200 tics, kills 0/4, hp 101, areas 23, ep_comp 50.82 (roll 53.44), rew 4.19 (intr 4.84), goals C17/E34/A70 | dream 132 ROLLBACK (COMP REGRESSED) eval 23.83->14.77 (d=-9.06) [K 8 RB 124]
+  m7 intrinsic: recal 4.844 (legacy capped 8.000, uncapped 16.767)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 14.18 delta -7.20 digest c583a99a73f2eba9 overlap 0
+episode 133: tic cap after 4200 tics, kills 0/4, hp 103, areas 19, ep_comp 46.25 (roll 51.28), rew 4.74 (intr 4.69), goals C5/E31/A52 | dream 133 ROLLBACK (COMP REGRESSED) eval 22.34->6.88 (d=-15.47) [K 8 RB 125]
+  m7 intrinsic: recal 4.689 (legacy capped 8.000, uncapped 14.301)
+  m7 held-out (4 seeds from 3353411584): parent 22.76 cand 12.60 delta -10.16 digest c583a99a73f2eba9 overlap 0
+episode 134: tic cap after 4200 tics, kills 0/4, hp 103, areas 23, ep_comp 50.92 (roll 51.18), rew 3.99 (intr 4.69), goals C7/E27/A54 | dream 134 KEEP (COMP IMPROVED) eval 22.11->23.15 (d=+1.04) [K 9 RB 125]
+  m7 intrinsic: recal 4.693 (legacy capped 8.000, uncapped 14.361)
+  m7 held-out (4 seeds from 3353411584): parent 21.38 cand 14.90 delta -6.47 digest c583a99a73f2eba9 overlap 0
+episode 135: tic cap after 4200 tics, kills 0/4, hp 101, areas 34, ep_comp 68.20 (roll 56.28), rew 6.38 (intr 4.98), goals C10/E32/A54 | dream 135 ROLLBACK (COMP REGRESSED) eval 23.15->8.58 (d=-14.57) [K 9 RB 126]
+  m7 intrinsic: recal 4.978 (legacy capped 8.000, uncapped 19.485)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand 10.71 delta -5.70 digest c583a99a73f2eba9 overlap 0
+episode 136: tic cap after 4200 tics, kills 0/4, hp 100, areas 23, ep_comp 51.40 (roll 54.82), rew 4.57 (intr 4.87), goals C9/E26/A58 | dream 136 ROLLBACK (COMP REGRESSED) eval 22.84->4.55 (d=-18.28) [K 9 RB 127]
+  m7 intrinsic: recal 4.873 (legacy capped 8.000, uncapped 17.302)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand -0.87 delta -17.28 digest c583a99a73f2eba9 overlap 0
+episode 137: tic cap after 4200 tics, kills 0/4, hp 40, areas 37, ep_comp 74.90 (roll 60.84), rew 7.48 (intr 4.80), goals C14/E34/A51 | dream 137 ROLLBACK (COMP REGRESSED) eval 23.15->4.26 (d=-18.89) [K 9 RB 128]
+  m7 intrinsic: recal 4.805 (legacy capped 8.000, uncapped 16.081)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand 5.48 delta -10.93 digest c583a99a73f2eba9 overlap 0
+episode 138: tic cap after 4200 tics, kills 0/4, hp 102, areas 24, ep_comp 54.04 (roll 58.80), rew 5.35 (intr 4.85), goals C10/E28/A67 | dream 138 ROLLBACK (COMP REGRESSED) eval 22.84->7.94 (d=-14.89) [K 9 RB 129]
+  m7 intrinsic: recal 4.848 (legacy capped 8.000, uncapped 16.840)
+  m7 held-out (4 seeds from 3353411584): parent 14.90 cand 1.41 delta -13.49 digest c583a99a73f2eba9 overlap 0
+episode 139: tic cap after 4200 tics, kills 0/4, hp 102, areas 27, ep_comp 59.73 (roll 59.08), rew 5.66 (intr 4.96), goals C8/E34/A56 | dream 139 ROLLBACK (COMP REGRESSED) eval 22.84->5.06 (d=-17.77) [K 9 RB 130]
+  m7 intrinsic: recal 4.956 (legacy capped 8.000, uncapped 18.998)
+  m7 held-out (4 seeds from 3353411584): parent 14.90 cand 6.65 delta -8.25 digest c583a99a73f2eba9 overlap 0
+episode 140: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 56.67 (roll 58.36), rew 4.94 (intr 4.74), goals C4/E30/A49 | dream 140 ROLLBACK (COMP REGRESSED) eval 22.84->4.16 (d=-18.67) [K 9 RB 131]
+  m7 intrinsic: recal 4.735 (legacy capped 8.000, uncapped 14.978)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand 4.11 delta -12.30 digest c583a99a73f2eba9 overlap 0
+episode 141: tic cap after 4200 tics, kills 0/4, hp 102, areas 19, ep_comp 46.90 (roll 54.92), rew 4.51 (intr 4.81), goals C14/E30/A59 | dream 141 ROLLBACK (COMP REGRESSED) eval 22.84->6.34 (d=-16.50) [K 9 RB 132]
+  m7 intrinsic: recal 4.809 (legacy capped 8.000, uncapped 16.149)
+  m7 held-out (4 seeds from 3353411584): parent 14.90 cand 6.11 delta -8.79 digest c583a99a73f2eba9 overlap 0
+episode 142: tic cap after 4200 tics, kills 0/4, hp 102, areas 43, ep_comp 84.89 (roll 63.91), rew 7.74 (intr 5.04), goals C8/E27/A67 | dream 142 ROLLBACK (COMP REGRESSED) eval 22.84->5.36 (d=-17.48) [K 9 RB 133]
+  m7 intrinsic: recal 5.039 (legacy capped 8.000, uncapped 20.969)
+  m7 held-out (4 seeds from 3353411584): parent 14.90 cand 5.00 delta -9.90 digest c583a99a73f2eba9 overlap 0
+episode 143: tic cap after 4200 tics, kills 0/4, hp 72, areas 15, ep_comp 39.13 (roll 56.48), rew 3.33 (intr 4.66), goals C6/E32/A66 | dream 143 ROLLBACK (COMP REGRESSED) eval 22.84->3.04 (d=-19.79) [K 9 RB 134]
+  m7 intrinsic: recal 4.662 (legacy capped 8.000, uncapped 13.942)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand 1.96 delta -14.46 digest c583a99a73f2eba9 overlap 0
+episode 144: tic cap after 4200 tics, kills 0/4, hp 55, areas 34, ep_comp 70.54 (roll 60.70), rew 5.53 (intr 4.76), goals C10/E33/A58 | dream 144 ROLLBACK (COMP REGRESSED) eval 23.15->5.67 (d=-17.48) [K 9 RB 135]
+  m7 intrinsic: recal 4.755 (legacy capped 8.000, uncapped 15.282)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand -0.26 delta -16.67 digest c583a99a73f2eba9 overlap 0
+episode 145: tic cap after 4200 tics, kills 0/4, hp 46, areas 32, ep_comp 65.37 (roll 62.10), rew 4.07 (intr 4.89), goals C7/E29/A60 | dream 145 ROLLBACK (COMP REGRESSED) eval 22.84->11.07 (d=-11.77) [K 9 RB 136]
+  m7 intrinsic: recal 4.894 (legacy capped 8.000, uncapped 17.708)
+  m7 held-out (4 seeds from 3353411584): parent 16.41 cand 6.48 delta -9.94 digest c583a99a73f2eba9 overlap 0
+episode 146: tic cap after 4200 tics, kills 0/4, hp 100, areas 21, ep_comp 46.71 (roll 57.48), rew 3.96 (intr 4.81), goals C7/E30/A56 | dream 146 KEEP (COMP IMPROVED) eval 22.84->23.94 (d=+1.11) [K 10 RB 136]
+  m7 intrinsic: recal 4.808 (legacy capped 8.000, uncapped 16.131)
+  m7 held-out (4 seeds from 3353411584): parent 14.90 cand 16.01 delta +1.11 digest c583a99a73f2eba9 overlap 0
+episode 147: tic cap after 4200 tics, kills 0/4, hp 102, areas 30, ep_comp 62.83 (roll 59.09), rew 5.59 (intr 4.84), goals C9/E30/A54 | dream 147 KEEP (COMP IMPROVED) eval 22.61->27.21 (d=+4.61) [K 11 RB 136]
+  m7 intrinsic: recal 4.843 (legacy capped 8.000, uncapped 16.735)
+  m7 held-out (4 seeds from 3353411584): parent 16.01 cand 23.31 delta +7.30 digest c583a99a73f2eba9 overlap 0
+episode 148: died after 3435 tics, kills 0/4, hp 0, areas 35, ep_comp 67.54 (roll 61.62), rew 0.43 (intr 4.62), goals C8/E28/A36 | dream 148 ROLLBACK (COMP REGRESSED) eval 27.21->2.28 (d=-24.93) [K 11 RB 137]
+  m7 intrinsic: recal 4.618 (legacy capped 8.000, uncapped 13.361)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand -0.39 delta -23.70 digest c583a99a73f2eba9 overlap 0
+episode 149: tic cap after 4200 tics, kills 0/4, hp 100, areas 23, ep_comp 50.12 (roll 58.17), rew 4.22 (intr 4.82), goals C6/E34/A62 | dream 149 ROLLBACK (COMP REGRESSED) eval 24.93->12.11 (d=-12.82) [K 11 RB 138]
+  m7 intrinsic: recal 4.821 (legacy capped 8.000, uncapped 16.361)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 12.02 delta -11.29 digest c583a99a73f2eba9 overlap 0
+episode 150: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 48.88 (roll 55.38), rew 4.44 (intr 4.79), goals C3/E32/A55 | dream 150 ROLLBACK (COMP REGRESSED) eval 27.21->14.89 (d=-12.32) [K 11 RB 139]
+  m7 intrinsic: recal 4.794 (legacy capped 8.000, uncapped 15.897)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 13.66 delta -9.65 digest c583a99a73f2eba9 overlap 0
+episode 151: tic cap after 4200 tics, kills 0/4, hp 35, areas 37, ep_comp 74.51 (roll 61.12), rew 6.04 (intr 4.69), goals C8/E31/A45 | dream 151 ROLLBACK (COMP REGRESSED) eval 27.21->14.44 (d=-12.77) [K 11 RB 140]
+  m7 intrinsic: recal 4.695 (legacy capped 8.000, uncapped 14.387)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 12.69 delta -10.62 digest c583a99a73f2eba9 overlap 0
+episode 152: tic cap after 4200 tics, kills 0/4, hp 43, areas 24, ep_comp 52.40 (roll 58.51), rew 3.38 (intr 4.77), goals C6/E33/A64 | dream 152 ROLLBACK (COMP REGRESSED) eval 24.93->10.53 (d=-14.40) [K 11 RB 141]
+  m7 intrinsic: recal 4.773 (legacy capped 8.000, uncapped 15.554)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 14.58 delta -8.73 digest c583a99a73f2eba9 overlap 0
+episode 153: tic cap after 4200 tics, kills 0/4, hp 101, areas 32, ep_comp 66.43 (roll 60.88), rew 6.84 (intr 4.98), goals C6/E34/A48 | dream 153 ROLLBACK (COMP REGRESSED) eval 27.21->4.96 (d=-22.25) [K 11 RB 142]
+  m7 intrinsic: recal 4.977 (legacy capped 8.000, uncapped 19.465)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 14.43 delta -8.88 digest c583a99a73f2eba9 overlap 0
+episode 154: tic cap after 4200 tics, kills 0/4, hp 50, areas 30, ep_comp 65.82 (roll 62.36), rew 8.32 (intr 4.76), goals C7/E33/A56 | dream 154 ROLLBACK (COMP REGRESSED) eval 27.21->19.20 (d=-8.01) [K 11 RB 143]
+  m7 intrinsic: recal 4.758 (legacy capped 8.000, uncapped 15.323)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 22.59 delta -0.72 digest c583a99a73f2eba9 overlap 0
+episode 155: tic cap after 4200 tics, kills 0/4, hp 101, areas 30, ep_comp 61.16 (roll 62.00), rew 5.23 (intr 4.88), goals C15/E27/A56 | dream 155 ROLLBACK (COMP REGRESSED) eval 24.93->11.83 (d=-13.11) [K 11 RB 144]
+  m7 intrinsic: recal 4.884 (legacy capped 8.000, uncapped 17.499)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 7.21 delta -16.10 digest c583a99a73f2eba9 overlap 0
+episode 156: tic cap after 4200 tics, kills 0/4, hp 103, areas 29, ep_comp 62.97 (roll 62.29), rew 6.03 (intr 4.93), goals C6/E31/A63 | dream 156 ROLLBACK (COMP REGRESSED) eval 24.93->11.49 (d=-13.44) [K 11 RB 145]
+  m7 intrinsic: recal 4.931 (legacy capped 8.000, uncapped 18.445)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 13.67 delta -9.64 digest c583a99a73f2eba9 overlap 0
+episode 157: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 47.85 (roll 57.96), rew 3.79 (intr 4.69), goals C3/E38/A66 | dream 157 ROLLBACK (COMP REGRESSED) eval 27.21->-2.75 (d=-29.97) [K 11 RB 146]
+  m7 intrinsic: recal 4.685 (legacy capped 8.000, uncapped 14.258)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand -2.75 delta -26.06 digest c583a99a73f2eba9 overlap 0
+episode 158: tic cap after 4200 tics, kills 0/4, hp 89, areas 15, ep_comp 39.61 (roll 52.45), rew 3.55 (intr 4.68), goals C4/E34/A58 | dream 158 ROLLBACK (COMP REGRESSED) eval 24.93->10.42 (d=-14.51) [K 11 RB 147]
+  m7 intrinsic: recal 4.677 (legacy capped 8.000, uncapped 14.146)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 7.64 delta -15.67 digest c583a99a73f2eba9 overlap 0
+episode 159: tic cap after 4200 tics, kills 0/4, hp 44, areas 39, ep_comp 77.04 (roll 59.83), rew 5.82 (intr 4.88), goals C6/E27/A56 | dream 159 ROLLBACK (COMP REGRESSED) eval 24.93->14.33 (d=-10.60) [K 11 RB 148]
+  m7 intrinsic: recal 4.884 (legacy capped 8.000, uncapped 17.507)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 18.77 delta -4.54 digest c583a99a73f2eba9 overlap 0
+episode 160: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 65.33 (roll 61.48), rew 6.27 (intr 4.97), goals C6/E32/A55 | dream 160 ROLLBACK (COMP REGRESSED) eval 27.21->15.54 (d=-11.68) [K 11 RB 149]
+  m7 intrinsic: recal 4.974 (legacy capped 8.000, uncapped 19.393)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 14.57 delta -8.74 digest c583a99a73f2eba9 overlap 0
+episode 161: died after 3801 tics, kills 0/4, hp 0, areas 23, ep_comp 46.30 (roll 56.92), rew -0.68 (intr 4.42), goals C2/E33/A33 | dream 161 ROLLBACK (COMP REGRESSED) eval 24.93->16.03 (d=-8.90) [K 11 RB 150]
+  m7 intrinsic: recal 4.421 (legacy capped 8.000, uncapped 11.197)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 17.58 delta -5.73 digest c583a99a73f2eba9 overlap 0
+episode 162: tic cap after 4200 tics, kills 1/4, hp 101, areas 38, ep_comp 85.91 (roll 65.62), rew 7.98 (intr 4.94), goals C9/E27/A59 | dream 162 ROLLBACK (COMP REGRESSED) eval 27.21->26.84 (d=-0.37) [K 11 RB 151]
+  m7 intrinsic: recal 4.938 (legacy capped 8.000, uncapped 18.599)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 35.30 delta +11.99 digest c583a99a73f2eba9 overlap 0
+episode 163: tic cap after 4200 tics, kills 0/4, hp 59, areas 25, ep_comp 53.07 (roll 61.86), rew 3.51 (intr 4.78), goals C7/E36/A59 | dream 163 ROLLBACK (COMP REGRESSED) eval 27.21->10.12 (d=-17.10) [K 11 RB 152]
+  m7 intrinsic: recal 4.782 (legacy capped 8.000, uncapped 15.710)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 8.49 delta -14.82 digest c583a99a73f2eba9 overlap 0
+episode 164: tic cap after 4200 tics, kills 0/4, hp 93, areas 41, ep_comp 80.97 (roll 67.59), rew 6.64 (intr 4.92), goals C5/E30/A48 | dream 164 ROLLBACK (COMP REGRESSED) eval 27.21->18.03 (d=-9.18) [K 11 RB 153]
+  m7 intrinsic: recal 4.924 (legacy capped 8.000, uncapped 18.298)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 9.32 delta -13.99 digest c583a99a73f2eba9 overlap 0
+episode 165: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 53.62 (roll 63.40), rew 4.59 (intr 4.84), goals C5/E32/A59 | dream 165 ROLLBACK (COMP REGRESSED) eval 27.21->11.50 (d=-15.72) [K 11 RB 154]
+  m7 intrinsic: recal 4.838 (legacy capped 8.000, uncapped 16.652)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 13.34 delta -9.98 digest c583a99a73f2eba9 overlap 0
+episode 166: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 53.67 (roll 60.48), rew 4.64 (intr 4.79), goals C4/E33/A63 | dream 166 ROLLBACK (COMP REGRESSED) eval 27.21->12.78 (d=-14.43) [K 11 RB 155]
+  m7 intrinsic: recal 4.791 (legacy capped 8.000, uncapped 15.851)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 10.89 delta -12.42 digest c583a99a73f2eba9 overlap 0
+episode 167: tic cap after 4200 tics, kills 0/4, hp 28, areas 36, ep_comp 75.17 (roll 64.89), rew 7.91 (intr 4.62), goals C9/E35/A46 | dream 167 ROLLBACK (COMP REGRESSED) eval 27.21->2.34 (d=-24.87) [K 11 RB 156]
+  m7 intrinsic: recal 4.619 (legacy capped 8.000, uncapped 13.382)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 0.81 delta -22.50 digest c583a99a73f2eba9 overlap 0
+episode 168: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 48.91 (roll 60.09), rew 3.89 (intr 4.79), goals C7/E31/A62 | dream 168 ROLLBACK (COMP REGRESSED) eval 27.21->16.95 (d=-10.26) [K 11 RB 157]
+  m7 intrinsic: recal 4.786 (legacy capped 8.000, uncapped 15.768)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 18.16 delta -5.15 digest c583a99a73f2eba9 overlap 0
+episode 169: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 56.54 (roll 59.03), rew 4.81 (intr 4.81), goals C2/E35/A60 | dream 169 ROLLBACK (COMP REGRESSED) eval 27.21->21.88 (d=-5.34) [K 11 RB 158]
+  m7 intrinsic: recal 4.813 (legacy capped 8.000, uncapped 16.211)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 18.63 delta -4.68 digest c583a99a73f2eba9 overlap 0
+episode 170: tic cap after 4200 tics, kills 0/4, hp 101, areas 30, ep_comp 61.07 (roll 59.64), rew 5.07 (intr 4.87), goals C9/E34/A65 | dream 170 ROLLBACK (COMP REGRESSED) eval 27.21->18.20 (d=-9.01) [K 11 RB 159]
+  m7 intrinsic: recal 4.868 (legacy capped 8.000, uncapped 17.201)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 12.50 delta -10.81 digest c583a99a73f2eba9 overlap 0
+episode 171: tic cap after 4200 tics, kills 1/4, hp 45, areas 41, ep_comp 91.07 (roll 69.07), rew 10.10 (intr 4.85), goals C6/E37/A49 | dream 171 ROLLBACK (COMP REGRESSED) eval 27.21->13.19 (d=-14.02) [K 11 RB 160]
+  m7 intrinsic: recal 4.853 (legacy capped 8.000, uncapped 16.917)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 5.33 delta -17.98 digest c583a99a73f2eba9 overlap 0
+episode 172: tic cap after 4200 tics, kills 0/4, hp 101, areas 26, ep_comp 57.00 (roll 65.45), rew 4.84 (intr 4.84), goals C6/E30/A57 | dream 172 ROLLBACK (COMP REGRESSED) eval 24.93->21.53 (d=-3.40) [K 11 RB 161]
+  m7 intrinsic: recal 4.844 (legacy capped 8.000, uncapped 16.764)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 15.27 delta -8.04 digest c583a99a73f2eba9 overlap 0
+episode 173: tic cap after 4200 tics, kills 0/4, hp 52, areas 25, ep_comp 53.49 (roll 61.86), rew 3.22 (intr 4.83), goals C11/E29/A56 | dream 173 ROLLBACK (COMP REGRESSED) eval 24.93->11.08 (d=-13.85) [K 11 RB 162]
+  m7 intrinsic: recal 4.832 (legacy capped 8.000, uncapped 16.551)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 13.30 delta -10.01 digest c583a99a73f2eba9 overlap 0
+episode 174: tic cap after 4200 tics, kills 0/4, hp 25, areas 28, ep_comp 60.76 (roll 61.53), rew 4.18 (intr 4.81), goals C6/E33/A55 | dream 174 ROLLBACK (COMP REGRESSED) eval 27.21->16.05 (d=-11.17) [K 11 RB 163]
+  m7 intrinsic: recal 4.806 (legacy capped 8.000, uncapped 16.103)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 11.01 delta -12.30 digest c583a99a73f2eba9 overlap 0
+episode 175: tic cap after 4200 tics, kills 0/4, hp 100, areas 30, ep_comp 60.85 (roll 61.33), rew 4.81 (intr 4.81), goals C10/E31/A60 | dream 175 ROLLBACK (COMP REGRESSED) eval 27.21->15.90 (d=-11.32) [K 11 RB 164]
+  m7 intrinsic: recal 4.807 (legacy capped 8.000, uncapped 16.123)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 6.61 delta -16.70 digest c583a99a73f2eba9 overlap 0
+episode 176: tic cap after 4200 tics, kills 0/4, hp 44, areas 27, ep_comp 57.83 (roll 60.28), rew 3.54 (intr 4.93), goals C11/E34/A73 | dream 176 ROLLBACK (COMP REGRESSED) eval 24.93->16.90 (d=-8.03) [K 11 RB 165]
+  m7 intrinsic: recal 4.934 (legacy capped 8.000, uncapped 18.523)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 10.91 delta -12.40 digest c583a99a73f2eba9 overlap 0
+episode 177: tic cap after 4200 tics, kills 0/4, hp 88, areas 27, ep_comp 60.33 (roll 60.30), rew 7.16 (intr 4.88), goals C4/E35/A56 | dream 177 ROLLBACK (COMP REGRESSED) eval 27.21->19.03 (d=-8.18) [K 11 RB 166]
+  m7 intrinsic: recal 4.882 (legacy capped 8.000, uncapped 17.463)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 20.84 delta -2.47 digest c583a99a73f2eba9 overlap 0
+episode 178: tic cap after 4200 tics, kills 0/4, hp 102, areas 34, ep_comp 70.72 (roll 63.42), rew 6.75 (intr 5.05), goals C9/E34/A60 | dream 178 ROLLBACK (COMP REGRESSED) eval 27.21->20.60 (d=-6.61) [K 11 RB 167]
+  m7 intrinsic: recal 5.050 (legacy capped 8.000, uncapped 21.262)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 15.28 delta -8.03 digest c583a99a73f2eba9 overlap 0
+episode 179: tic cap after 4200 tics, kills 0/4, hp 52, areas 26, ep_comp 58.09 (roll 61.82), rew 4.89 (intr 4.76), goals C6/E26/A61 | dream 179 ROLLBACK (COMP REGRESSED) eval 24.93->9.83 (d=-15.10) [K 11 RB 168]
+  m7 intrinsic: recal 4.758 (legacy capped 8.000, uncapped 15.329)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 14.50 delta -8.81 digest c583a99a73f2eba9 overlap 0
+episode 180: tic cap after 4200 tics, kills 0/4, hp 102, areas 24, ep_comp 53.51 (roll 59.33), rew 4.69 (intr 4.69), goals C6/E36/A64 | dream 180 ROLLBACK (COMP REGRESSED) eval 24.93->24.31 (d=-0.62) [K 11 RB 169]
+  m7 intrinsic: recal 4.690 (legacy capped 8.000, uncapped 14.324)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 22.61 delta -0.70 digest c583a99a73f2eba9 overlap 0
+episode 181: tic cap after 4200 tics, kills 0/4, hp 79, areas 37, ep_comp 73.82 (roll 63.68), rew 7.05 (intr 4.94), goals C7/E33/A59 | dream 181 ROLLBACK (COMP REGRESSED) eval 27.21->0.66 (d=-26.55) [K 11 RB 170]
+  m7 intrinsic: recal 4.935 (legacy capped 8.000, uncapped 18.535)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 1.15 delta -22.16 digest c583a99a73f2eba9 overlap 0
+episode 182: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 63.84 (roll 63.73), rew 5.50 (intr 4.80), goals C3/E34/A66 | dream 182 ROLLBACK (COMP REGRESSED) eval 27.21->0.59 (d=-26.63) [K 11 RB 171]
+  m7 intrinsic: recal 4.803 (legacy capped 8.000, uncapped 16.056)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand -2.08 delta -25.39 digest c583a99a73f2eba9 overlap 0
+episode 183: died after 3950 tics, kills 1/4, hp 0, areas 55, ep_comp 112.63 (roll 78.40), rew 6.35 (intr 4.80), goals C6/E32/A33 | dream 183 ROLLBACK (COMP REGRESSED) eval 24.93->13.14 (d=-11.79) [K 11 RB 172]
+  m7 intrinsic: recal 4.796 (legacy capped 8.000, uncapped 15.929)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 11.21 delta -12.10 digest c583a99a73f2eba9 overlap 0
+episode 184: tic cap after 4200 tics, kills 0/4, hp 100, areas 26, ep_comp 55.54 (roll 71.54), rew 5.16 (intr 4.86), goals C3/E35/A57 | dream 184 ROLLBACK (COMP REGRESSED) eval 27.21->24.73 (d=-2.48) [K 11 RB 173]
+  m7 intrinsic: recal 4.860 (legacy capped 8.000, uncapped 17.052)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 22.58 delta -0.73 digest c583a99a73f2eba9 overlap 0
+episode 185: tic cap after 4200 tics, kills 0/4, hp 72, areas 29, ep_comp 64.37 (roll 69.39), rew 7.31 (intr 4.81), goals C5/E32/A57 | dream 185 ROLLBACK (COMP REGRESSED) eval 24.93->20.46 (d=-4.47) [K 11 RB 174]
+  m7 intrinsic: recal 4.809 (legacy capped 8.000, uncapped 16.153)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 16.02 delta -7.29 digest c583a99a73f2eba9 overlap 0
+episode 186: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 60.37 (roll 66.68), rew 6.00 (intr 4.90), goals C8/E33/A59 | dream 186 ROLLBACK (COMP REGRESSED) eval 24.93->22.02 (d=-2.91) [K 11 RB 175]
+  m7 intrinsic: recal 4.904 (legacy capped 8.000, uncapped 17.893)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 15.67 delta -7.64 digest c583a99a73f2eba9 overlap 0
+episode 187: died after 3427 tics, kills 0/4, hp 0, areas 36, ep_comp 68.62 (roll 67.26), rew 1.28 (intr 4.48), goals C5/E32/A35 | dream 187 ROLLBACK (COMP REGRESSED) eval 27.21->9.84 (d=-17.37) [K 11 RB 176]
+  m7 intrinsic: recal 4.483 (legacy capped 8.000, uncapped 11.820)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 13.13 delta -10.18 digest c583a99a73f2eba9 overlap 0
+episode 188: tic cap after 4200 tics, kills 0/4, hp 78, areas 26, ep_comp 56.04 (roll 63.90), rew 4.62 (intr 4.75), goals C7/E31/A55 | dream 188 ROLLBACK (COMP REGRESSED) eval 27.21->15.35 (d=-11.86) [K 11 RB 177]
+  m7 intrinsic: recal 4.754 (legacy capped 8.000, uncapped 15.258)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 6.43 delta -16.88 digest c583a99a73f2eba9 overlap 0
+episode 189: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 58.39 (roll 62.24), rew 5.29 (intr 4.84), goals C6/E31/A56 | dream 189 ROLLBACK (COMP REGRESSED) eval 27.21->6.90 (d=-20.31) [K 11 RB 178]
+  m7 intrinsic: recal 4.842 (legacy capped 8.000, uncapped 16.722)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 7.52 delta -15.79 digest c583a99a73f2eba9 overlap 0
+episode 190: tic cap after 4200 tics, kills 0/4, hp 101, areas 16, ep_comp 41.84 (roll 56.12), rew 3.93 (intr 4.68), goals C4/E34/A66 | dream 190 ROLLBACK (COMP REGRESSED) eval 27.21->6.66 (d=-20.55) [K 11 RB 179]
+  m7 intrinsic: recal 4.683 (legacy capped 8.000, uncapped 14.228)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 15.95 delta -7.36 digest c583a99a73f2eba9 overlap 0
+episode 191: tic cap after 4200 tics, kills 0/4, hp 100, areas 18, ep_comp 43.52 (roll 52.34), rew 3.84 (intr 4.74), goals C6/E29/A54 | dream 191 KEEP (COMP IMPROVED) eval 27.21->30.66 (d=+3.45) [K 12 RB 179]
+  m7 intrinsic: recal 4.740 (legacy capped 8.000, uncapped 15.046)
+  m7 held-out (4 seeds from 3353411584): parent 23.31 cand 28.00 delta +4.69 digest c583a99a73f2eba9 overlap 0
+episode 192: tic cap after 4200 tics, kills 0/4, hp 7, areas 28, ep_comp 59.02 (roll 54.34), rew 5.27 (intr 4.69), goals C9/E32/A43 | dream 192 ROLLBACK (COMP REGRESSED) eval 32.18->6.44 (d=-25.74) [K 12 RB 180]
+  m7 intrinsic: recal 4.693 (legacy capped 8.000, uncapped 14.359)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 6.77 delta -21.24 digest c583a99a73f2eba9 overlap 0
+episode 193: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 63.95 (roll 57.23), rew 5.72 (intr 4.97), goals C9/E27/A60 | dream 193 ROLLBACK (COMP REGRESSED) eval 30.66->24.06 (d=-6.60) [K 12 RB 181]
+  m7 intrinsic: recal 4.969 (legacy capped 8.000, uncapped 19.280)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 21.09 delta -6.91 digest c583a99a73f2eba9 overlap 0
+episode 194: tic cap after 4200 tics, kills 0/4, hp 100, areas 17, ep_comp 41.95 (roll 52.64), rew 4.05 (intr 4.70), goals C9/E33/A51 | dream 194 ROLLBACK (COMP REGRESSED) eval 32.18->24.32 (d=-7.86) [K 12 RB 182]
+  m7 intrinsic: recal 4.697 (legacy capped 8.000, uncapped 14.424)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 17.89 delta -10.11 digest c583a99a73f2eba9 overlap 0
+episode 195: tic cap after 4200 tics, kills 0/4, hp 43, areas 31, ep_comp 65.65 (roll 56.54), rew 4.47 (intr 4.76), goals C7/E31/A58 | dream 195 ROLLBACK (COMP REGRESSED) eval 30.66->21.14 (d=-9.53) [K 12 RB 183]
+  m7 intrinsic: recal 4.764 (legacy capped 8.000, uncapped 15.420)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 22.47 delta -5.54 digest c583a99a73f2eba9 overlap 0
+episode 196: tic cap after 4200 tics, kills 1/4, hp 100, areas 41, ep_comp 88.79 (roll 66.22), rew 8.68 (intr 4.98), goals C5/E30/A32 | dream 196 ROLLBACK (COMP REGRESSED) eval 32.18->16.29 (d=-15.89) [K 12 RB 184]
+  m7 intrinsic: recal 4.983 (legacy capped 8.000, uncapped 19.604)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 13.63 delta -14.37 digest c583a99a73f2eba9 overlap 0
+episode 197: tic cap after 4200 tics, kills 0/4, hp 41, areas 28, ep_comp 63.86 (roll 65.51), rew 6.90 (intr 4.83), goals C9/E33/A59 | dream 197 ROLLBACK (COMP REGRESSED) eval 32.18->12.19 (d=-19.99) [K 12 RB 185]
+  m7 intrinsic: recal 4.835 (legacy capped 8.000, uncapped 16.599)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 6.40 delta -21.60 digest c583a99a73f2eba9 overlap 0
+episode 198: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 49.08 (roll 60.58), rew 3.90 (intr 4.80), goals C9/E30/A61 | dream 198 ROLLBACK (COMP REGRESSED) eval 32.18->18.11 (d=-14.07) [K 12 RB 186]
+  m7 intrinsic: recal 4.804 (legacy capped 8.000, uncapped 16.067)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 21.91 delta -6.09 digest c583a99a73f2eba9 overlap 0
+episode 199: tic cap after 4200 tics, kills 0/4, hp 102, areas 31, ep_comp 65.58 (roll 62.08), rew 6.28 (intr 4.93), goals C4/E30/A46 | dream 199 ROLLBACK (COMP REGRESSED) eval 32.18->14.25 (d=-17.93) [K 12 RB 187]
+  m7 intrinsic: recal 4.930 (legacy capped 8.000, uncapped 18.420)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 10.08 delta -17.92 digest c583a99a73f2eba9 overlap 0
+episode 200: tic cap after 4200 tics, kills 0/4, hp 101, areas 12, ep_comp 34.81 (roll 53.90), rew 3.69 (intr 4.74), goals C6/E32/A56 | dream 200 ROLLBACK (COMP REGRESSED) eval 32.18->15.30 (d=-16.88) [K 12 RB 188]
+  m7 intrinsic: recal 4.739 (legacy capped 8.000, uncapped 15.025)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 18.82 delta -9.19 digest c583a99a73f2eba9 overlap 0
+episode 201: tic cap after 4200 tics, kills 0/4, hp 102, areas 24, ep_comp 54.35 (roll 54.04), rew 5.45 (intr 4.80), goals C6/E33/A49 | dream 201 ROLLBACK (COMP REGRESSED) eval 30.66->7.58 (d=-23.08) [K 12 RB 189]
+  m7 intrinsic: recal 4.795 (legacy capped 8.000, uncapped 15.917)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 5.47 delta -22.53 digest c583a99a73f2eba9 overlap 0
+episode 202: tic cap after 4200 tics, kills 1/4, hp 18, areas 44, ep_comp 94.94 (roll 66.31), rew 8.21 (intr 4.57), goals C4/E32/A33 | dream 202 ROLLBACK (COMP REGRESSED) eval 32.18->10.64 (d=-21.54) [K 12 RB 190]
+  m7 intrinsic: recal 4.574 (legacy capped 8.000, uncapped 12.833)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 13.08 delta -14.92 digest c583a99a73f2eba9 overlap 0
+episode 203: tic cap after 4200 tics, kills 0/4, hp 2, areas 29, ep_comp 61.67 (roll 64.92), rew 5.11 (intr 4.63), goals C3/E33/A37 | dream 203 ROLLBACK (COMP REGRESSED) eval 32.18->17.85 (d=-14.33) [K 12 RB 191]
+  m7 intrinsic: recal 4.628 (legacy capped 8.000, uncapped 13.493)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 12.81 delta -15.19 digest c583a99a73f2eba9 overlap 0
+episode 204: tic cap after 4200 tics, kills 0/4, hp 64, areas 38, ep_comp 77.43 (roll 68.67), rew 7.22 (intr 4.81), goals C7/E37/A51 | dream 204 ROLLBACK (COMP REGRESSED) eval 30.66->15.29 (d=-15.37) [K 12 RB 192]
+  m7 intrinsic: recal 4.808 (legacy capped 8.000, uncapped 16.143)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 18.29 delta -9.72 digest c583a99a73f2eba9 overlap 0
+episode 205: tic cap after 4200 tics, kills 0/4, hp 102, areas 33, ep_comp 67.56 (roll 68.34), rew 5.48 (intr 4.83), goals C7/E27/A44 | dream 205 ROLLBACK (COMP REGRESSED) eval 32.18->17.69 (d=-14.49) [K 12 RB 193]
+  m7 intrinsic: recal 4.829 (legacy capped 8.000, uncapped 16.502)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 26.21 delta -1.79 digest c583a99a73f2eba9 overlap 0
+episode 206: tic cap after 4200 tics, kills 0/4, hp 103, areas 37, ep_comp 75.92 (roll 70.61), rew 7.03 (intr 4.98), goals C6/E31/A49 | dream 206 KEEP (COMP IMPROVED) eval 32.18->33.02 (d=+0.84) [K 13 RB 193]
+  m7 intrinsic: recal 4.977 (legacy capped 8.000, uncapped 19.460)
+  m7 held-out (4 seeds from 3353411584): parent 28.00 cand 30.06 delta +2.05 digest c583a99a73f2eba9 overlap 0
+episode 207: tic cap after 4200 tics, kills 0/4, hp 88, areas 31, ep_comp 65.57 (roll 69.10), rew 5.75 (intr 4.90), goals C9/E32/A60 | dream 207 ROLLBACK (COMP REGRESSED) eval 36.06->29.28 (d=-6.78) [K 13 RB 194]
+  m7 intrinsic: recal 4.901 (legacy capped 8.000, uncapped 17.848)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 23.25 delta -6.81 digest c583a99a73f2eba9 overlap 0
+episode 208: tic cap after 4200 tics, kills 0/4, hp 28, areas 42, ep_comp 81.56 (roll 72.84), rew 7.63 (intr 4.66), goals C10/E34/A39 | dream 208 ROLLBACK (COMP REGRESSED) eval 33.02->14.08 (d=-18.94) [K 13 RB 195]
+  m7 intrinsic: recal 4.661 (legacy capped 8.000, uncapped 13.922)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 9.24 delta -20.82 digest c583a99a73f2eba9 overlap 0
+episode 209: tic cap after 4200 tics, kills 0/4, hp 52, areas 22, ep_comp 48.67 (roll 65.59), rew 2.73 (intr 4.74), goals C4/E35/A54 | dream 209 ROLLBACK (COMP REGRESSED) eval 36.06->15.46 (d=-20.61) [K 13 RB 196]
+  m7 intrinsic: recal 4.736 (legacy capped 8.000, uncapped 14.985)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 26.24 delta -3.82 digest c583a99a73f2eba9 overlap 0
+episode 210: tic cap after 4200 tics, kills 0/4, hp 101, areas 35, ep_comp 70.35 (roll 67.02), rew 6.79 (intr 5.04), goals C5/E30/A52 | dream 210 ROLLBACK (COMP REGRESSED) eval 36.06->22.62 (d=-13.44) [K 13 RB 197]
+  m7 intrinsic: recal 5.037 (legacy capped 8.000, uncapped 20.931)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 13.02 delta -17.03 digest c583a99a73f2eba9 overlap 0
+episode 211: tic cap after 4200 tics, kills 0/4, hp 100, areas 23, ep_comp 49.50 (roll 61.76), rew 3.95 (intr 4.80), goals C3/E32/A58 | dream 211 ROLLBACK (COMP REGRESSED) eval 33.02->7.84 (d=-25.18) [K 13 RB 198]
+  m7 intrinsic: recal 4.798 (legacy capped 8.000, uncapped 15.972)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 2.04 delta -28.02 digest c583a99a73f2eba9 overlap 0
+episode 212: tic cap after 4200 tics, kills 0/4, hp 46, areas 24, ep_comp 52.70 (roll 59.04), rew 3.44 (intr 4.66), goals C6/E28/A51 | dream 212 ROLLBACK (COMP REGRESSED) eval 33.02->1.21 (d=-31.81) [K 13 RB 199]
+  m7 intrinsic: recal 4.662 (legacy capped 8.000, uncapped 13.936)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 1.09 delta -28.97 digest c583a99a73f2eba9 overlap 0
+episode 213: tic cap after 4200 tics, kills 0/4, hp 100, areas 22, ep_comp 49.08 (roll 56.05), rew 4.27 (intr 4.77), goals C11/E29/A61 | dream 213 ROLLBACK (COMP REGRESSED) eval 36.06->5.30 (d=-30.76) [K 13 RB 200]
+  m7 intrinsic: recal 4.773 (legacy capped 8.000, uncapped 15.555)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 4.66 delta -25.55 digest c583a99a73f2eba9 overlap 0
+episode 214: died after 3823 tics, kills 0/4, hp 0, areas 37, ep_comp 68.84 (roll 59.89), rew 1.58 (intr 4.53), goals C4/E34/A36 | dream 214 ROLLBACK (COMP REGRESSED) eval 32.86->8.35 (d=-24.51) [K 13 RB 201]
+  m7 intrinsic: recal 4.529 (legacy capped 8.000, uncapped 12.315)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 3.21 delta -26.84 digest c583a99a73f2eba9 overlap 0
+episode 215: tic cap after 4200 tics, kills 0/4, hp 47, areas 39, ep_comp 77.27 (roll 65.10), rew 4.97 (intr 4.88), goals C10/E29/A57 | dream 215 ROLLBACK (COMP REGRESSED) eval 32.86->6.92 (d=-25.94) [K 13 RB 202]
+  m7 intrinsic: recal 4.879 (legacy capped 8.000, uncapped 17.400)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 6.49 delta -23.57 digest c583a99a73f2eba9 overlap 0
+episode 216: tic cap after 4200 tics, kills 0/4, hp 45, areas 23, ep_comp 51.33 (roll 60.97), rew 2.61 (intr 4.71), goals C10/E30/A64 | dream 216 ROLLBACK (COMP REGRESSED) eval 36.06->17.42 (d=-18.65) [K 13 RB 203]
+  m7 intrinsic: recal 4.714 (legacy capped 8.000, uncapped 14.656)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 21.12 delta -9.09 digest c583a99a73f2eba9 overlap 0
+episode 217: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 51.37 (roll 58.09), rew 4.24 (intr 4.84), goals C6/E35/A64 | dream 217 ROLLBACK (COMP REGRESSED) eval 33.02->9.21 (d=-23.81) [K 13 RB 204]
+  m7 intrinsic: recal 4.841 (legacy capped 8.000, uncapped 16.707)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 14.69 delta -15.52 digest c583a99a73f2eba9 overlap 0
+episode 218: tic cap after 4200 tics, kills 0/4, hp 100, areas 26, ep_comp 55.74 (roll 57.38), rew 5.04 (intr 4.84), goals C5/E31/A58 | dream 218 ROLLBACK (COMP REGRESSED) eval 36.06->-2.45 (d=-38.52) [K 13 RB 205]
+  m7 intrinsic: recal 4.835 (legacy capped 8.000, uncapped 16.603)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand -2.04 delta -32.10 digest c583a99a73f2eba9 overlap 0
+episode 219: tic cap after 4200 tics, kills 1/4, hp 46, areas 37, ep_comp 83.49 (roll 65.22), rew 6.35 (intr 4.71), goals C8/E34/A53 | dream 219 ROLLBACK (COMP REGRESSED) eval 32.86->12.46 (d=-20.40) [K 13 RB 206]
+  m7 intrinsic: recal 4.706 (legacy capped 8.000, uncapped 14.550)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 6.69 delta -23.52 digest c583a99a73f2eba9 overlap 0
+episode 220: tic cap after 4200 tics, kills 0/4, hp 101, areas 25, ep_comp 53.54 (roll 61.71), rew 4.74 (intr 4.84), goals C10/E30/A62 | dream 220 ROLLBACK (COMP REGRESSED) eval 32.86->7.86 (d=-25.00) [K 13 RB 207]
+  m7 intrinsic: recal 4.837 (legacy capped 8.000, uncapped 16.635)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 5.44 delta -24.61 digest c583a99a73f2eba9 overlap 0
+episode 221: tic cap after 4200 tics, kills 0/4, hp 100, areas 31, ep_comp 61.75 (roll 61.72), rew 4.76 (intr 4.91), goals C3/E34/A53 | dream 221 ROLLBACK (COMP REGRESSED) eval 32.86->9.72 (d=-23.14) [K 13 RB 208]
+  m7 intrinsic: recal 4.907 (legacy capped 8.000, uncapped 17.949)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.60 delta -22.46 digest c583a99a73f2eba9 overlap 0
+episode 222: tic cap after 4200 tics, kills 0/4, hp 101, areas 20, ep_comp 47.19 (roll 57.36), rew 3.86 (intr 4.81), goals C2/E36/A64 | dream 222 ROLLBACK (COMP REGRESSED) eval 33.02->10.97 (d=-22.05) [K 13 RB 209]
+  m7 intrinsic: recal 4.808 (legacy capped 8.000, uncapped 16.142)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 15.98 delta -14.08 digest c583a99a73f2eba9 overlap 0
+episode 223: tic cap after 4200 tics, kills 0/4, hp 98, areas 20, ep_comp 47.23 (roll 54.32), rew 4.80 (intr 4.88), goals C9/E36/A66 | dream 223 ROLLBACK (COMP REGRESSED) eval 32.86->11.37 (d=-21.49) [K 13 RB 210]
+  m7 intrinsic: recal 4.877 (legacy capped 8.000, uncapped 17.363)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 9.00 delta -21.06 digest c583a99a73f2eba9 overlap 0
+episode 224: tic cap after 4200 tics, kills 1/4, hp 98, areas 42, ep_comp 92.02 (roll 65.63), rew 9.07 (intr 4.90), goals C8/E31/A52 | dream 224 ROLLBACK (COMP REGRESSED) eval 36.06->-0.66 (d=-36.72) [K 13 RB 211]
+  m7 intrinsic: recal 4.898 (legacy capped 8.000, uncapped 17.784)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 4.24 delta -25.82 digest c583a99a73f2eba9 overlap 0
+episode 225: tic cap after 4200 tics, kills 1/4, hp 89, areas 30, ep_comp 71.58 (roll 67.42), rew 7.49 (intr 4.86), goals C10/E28/A57 | dream 225 ROLLBACK (COMP REGRESSED) eval 33.02->16.71 (d=-16.31) [K 13 RB 212]
+  m7 intrinsic: recal 4.863 (legacy capped 8.000, uncapped 17.113)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 8.68 delta -21.37 digest c583a99a73f2eba9 overlap 0
+episode 226: tic cap after 4200 tics, kills 0/4, hp 52, areas 34, ep_comp 71.21 (roll 68.56), rew 4.99 (intr 4.99), goals C9/E35/A57 | dream 226 ROLLBACK (COMP REGRESSED) eval 33.02->13.43 (d=-19.59) [K 13 RB 213]
+  m7 intrinsic: recal 4.989 (legacy capped 8.000, uncapped 19.736)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 6.25 delta -23.81 digest c583a99a73f2eba9 overlap 0
+episode 227: tic cap after 4200 tics, kills 0/4, hp 100, areas 24, ep_comp 52.01 (roll 63.59), rew 4.76 (intr 4.76), goals C1/E38/A60 | dream 227 ROLLBACK (COMP REGRESSED) eval 33.02->23.70 (d=-9.32) [K 13 RB 214]
+  m7 intrinsic: recal 4.762 (legacy capped 8.000, uncapped 15.383)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 34.33 delta +4.12 digest c583a99a73f2eba9 overlap 0
+episode 228: tic cap after 4200 tics, kills 0/4, hp 101, areas 30, ep_comp 64.77 (roll 63.94), rew 6.31 (intr 4.96), goals C9/E34/A62 | dream 228 ROLLBACK (COMP REGRESSED) eval 36.06->7.98 (d=-28.09) [K 13 RB 215]
+  m7 intrinsic: recal 4.958 (legacy capped 8.000, uncapped 19.033)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 7.98 delta -22.24 digest c583a99a73f2eba9 overlap 0
+episode 229: tic cap after 4200 tics, kills 0/4, hp 102, areas 28, ep_comp 60.03 (roll 62.77), rew 5.54 (intr 4.74), goals C7/E30/A54 | dream 229 ROLLBACK (COMP REGRESSED) eval 33.02->-0.69 (d=-33.71) [K 13 RB 216]
+  m7 intrinsic: recal 4.743 (legacy capped 8.000, uncapped 15.091)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 2.20 delta -28.02 digest c583a99a73f2eba9 overlap 0
+episode 230: tic cap after 4200 tics, kills 1/4, hp 2, areas 35, ep_comp 78.02 (roll 67.34), rew 6.19 (intr 4.61), goals C9/E31/A46 | dream 230 ROLLBACK (COMP REGRESSED) eval 33.02->11.84 (d=-21.18) [K 13 RB 217]
+  m7 intrinsic: recal 4.611 (legacy capped 8.000, uncapped 13.284)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 16.57 delta -13.49 digest c583a99a73f2eba9 overlap 0
+episode 231: tic cap after 4200 tics, kills 0/4, hp 101, areas 19, ep_comp 47.51 (roll 61.40), rew 4.56 (intr 4.81), goals C8/E36/A69 | dream 231 ROLLBACK (COMP REGRESSED) eval 33.02->14.66 (d=-18.36) [K 13 RB 218]
+  m7 intrinsic: recal 4.806 (legacy capped 8.000, uncapped 16.105)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 12.89 delta -17.32 digest c583a99a73f2eba9 overlap 0
+episode 232: tic cap after 4200 tics, kills 0/4, hp 100, areas 20, ep_comp 45.09 (roll 56.50), rew 3.76 (intr 4.76), goals C5/E33/A50 | dream 232 ROLLBACK (COMP REGRESSED) eval 32.86->25.08 (d=-7.78) [K 13 RB 219]
+  m7 intrinsic: recal 4.762 (legacy capped 8.000, uncapped 15.379)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 27.15 delta -2.91 digest c583a99a73f2eba9 overlap 0
+episode 233: tic cap after 4200 tics, kills 0/4, hp 101, areas 22, ep_comp 51.02 (roll 54.86), rew 4.77 (intr 4.77), goals C4/E31/A55 | dream 233 ROLLBACK (COMP REGRESSED) eval 36.06->8.12 (d=-27.94) [K 13 RB 220]
+  m7 intrinsic: recal 4.770 (legacy capped 8.000, uncapped 15.512)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 8.24 delta -21.97 digest c583a99a73f2eba9 overlap 0
+episode 234: tic cap after 4200 tics, kills 0/4, hp 100, areas 27, ep_comp 55.40 (roll 55.02), rew 4.09 (intr 4.79), goals C11/E31/A62 | dream 234 ROLLBACK (COMP REGRESSED) eval 36.06->6.75 (d=-29.31) [K 13 RB 221]
+  m7 intrinsic: recal 4.793 (legacy capped 8.000, uncapped 15.884)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 5.21 delta -24.85 digest c583a99a73f2eba9 overlap 0
+episode 235: tic cap after 4200 tics, kills 0/4, hp 100, areas 37, ep_comp 72.59 (roll 60.29), rew 6.29 (intr 4.99), goals C11/E30/A63 | dream 235 ROLLBACK (COMP REGRESSED) eval 32.86->-0.96 (d=-33.82) [K 13 RB 222]
+  m7 intrinsic: recal 4.987 (legacy capped 8.000, uncapped 19.695)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand -1.40 delta -31.46 digest c583a99a73f2eba9 overlap 0
+episode 236: tic cap after 4200 tics, kills 0/4, hp 100, areas 29, ep_comp 60.09 (roll 60.23), rew 5.79 (intr 4.84), goals C3/E36/A50 | dream 236 ROLLBACK (COMP REGRESSED) eval 32.86->17.28 (d=-15.58) [K 13 RB 223]
+  m7 intrinsic: recal 4.837 (legacy capped 8.000, uncapped 16.635)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 18.44 delta -11.61 digest c583a99a73f2eba9 overlap 0
+episode 237: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 67.29 (roll 62.35), rew 5.53 (intr 4.93), goals C6/E29/A46 | dream 237 ROLLBACK (COMP REGRESSED) eval 33.02->8.35 (d=-24.67) [K 13 RB 224]
+  m7 intrinsic: recal 4.931 (legacy capped 8.000, uncapped 18.452)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.71 delta -22.35 digest c583a99a73f2eba9 overlap 0
+episode 238: tic cap after 4200 tics, kills 1/4, hp 100, areas 34, ep_comp 79.17 (roll 67.39), rew 8.04 (intr 4.89), goals C7/E25/A51 | dream 238 ROLLBACK (COMP REGRESSED) eval 33.02->22.83 (d=-10.19) [K 13 RB 225]
+  m7 intrinsic: recal 4.893 (legacy capped 8.000, uncapped 17.671)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 19.86 delta -10.19 digest c583a99a73f2eba9 overlap 0
+episode 239: tic cap after 4200 tics, kills 0/4, hp 98, areas 26, ep_comp 53.85 (roll 63.33), rew 4.39 (intr 4.77), goals C6/E31/A60 | dream 239 ROLLBACK (COMP REGRESSED) eval 33.02->20.71 (d=-12.31) [K 13 RB 226]
+  m7 intrinsic: recal 4.772 (legacy capped 8.000, uncapped 15.540)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 6.07 delta -23.99 digest c583a99a73f2eba9 overlap 0
+episode 240: tic cap after 4200 tics, kills 0/4, hp 100, areas 34, ep_comp 68.00 (roll 64.73), rew 5.67 (intr 4.97), goals C6/E31/A61 | dream 240 ROLLBACK (COMP REGRESSED) eval 33.02->10.48 (d=-22.54) [K 13 RB 227]
+  m7 intrinsic: recal 4.971 (legacy capped 8.000, uncapped 19.320)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 8.03 delta -22.18 digest c583a99a73f2eba9 overlap 0
+episode 241: tic cap after 4200 tics, kills 0/4, hp 100, areas 41, ep_comp 78.45 (roll 68.85), rew 6.30 (intr 5.05), goals C5/E35/A67 | dream 241 ROLLBACK (COMP REGRESSED) eval 36.06->18.65 (d=-17.41) [K 13 RB 228]
+  m7 intrinsic: recal 5.055 (legacy capped 8.000, uncapped 21.386)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.31 delta -22.75 digest c583a99a73f2eba9 overlap 0
+episode 242: tic cap after 4200 tics, kills 0/4, hp 102, areas 22, ep_comp 49.60 (roll 63.08), rew 4.39 (intr 4.74), goals C8/E28/A59 | dream 242 ROLLBACK (COMP REGRESSED) eval 33.02->13.33 (d=-19.69) [K 13 RB 229]
+  m7 intrinsic: recal 4.737 (legacy capped 8.000, uncapped 15.001)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 13.53 delta -16.53 digest c583a99a73f2eba9 overlap 0
+episode 243: tic cap after 4200 tics, kills 0/4, hp 102, areas 36, ep_comp 73.54 (roll 66.22), rew 7.10 (intr 4.90), goals C8/E33/A63 | dream 243 ROLLBACK (COMP REGRESSED) eval 36.06->11.26 (d=-24.81) [K 13 RB 230]
+  m7 intrinsic: recal 4.902 (legacy capped 8.000, uncapped 17.853)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 12.68 delta -17.53 digest c583a99a73f2eba9 overlap 0
+episode 244: died after 3693 tics, kills 0/4, hp 0, areas 43, ep_comp 78.52 (roll 69.91), rew 1.38 (intr 4.58), goals C5/E31/A34 | dream 244 ROLLBACK (COMP REGRESSED) eval 33.02->13.30 (d=-19.72) [K 13 RB 231]
+  m7 intrinsic: recal 4.576 (legacy capped 8.000, uncapped 12.851)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 17.83 delta -12.22 digest c583a99a73f2eba9 overlap 0
+episode 245: tic cap after 4200 tics, kills 0/4, hp 101, areas 10, ep_comp 31.91 (roll 58.51), rew 3.36 (intr 4.56), goals C18/E25/A62 | dream 245 ROLLBACK (COMP REGRESSED) eval 33.02->6.66 (d=-26.36) [K 13 RB 232]
+  m7 intrinsic: recal 4.560 (legacy capped 8.000, uncapped 12.662)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 8.20 delta -21.86 digest c583a99a73f2eba9 overlap 0
+episode 246: tic cap after 4200 tics, kills 0/4, hp 44, areas 28, ep_comp 58.55 (roll 58.52), rew 3.67 (intr 4.76), goals C9/E31/A62 | dream 246 ROLLBACK (COMP REGRESSED) eval 36.06->20.39 (d=-15.67) [K 13 RB 233]
+  m7 intrinsic: recal 4.756 (legacy capped 8.000, uncapped 15.299)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 8.48 delta -21.73 digest c583a99a73f2eba9 overlap 0
+episode 247: tic cap after 4200 tics, kills 0/4, hp 102, areas 28, ep_comp 61.19 (roll 59.32), rew 5.66 (intr 4.81), goals C9/E34/A63 | dream 247 ROLLBACK (COMP REGRESSED) eval 32.86->5.70 (d=-27.16) [K 13 RB 234]
+  m7 intrinsic: recal 4.806 (legacy capped 8.000, uncapped 16.094)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 5.26 delta -24.95 digest c583a99a73f2eba9 overlap 0
+episode 248: tic cap after 4200 tics, kills 0/4, hp 60, areas 30, ep_comp 64.13 (roll 60.77), rew 5.08 (intr 4.90), goals C9/E29/A57 | dream 248 ROLLBACK (COMP REGRESSED) eval 33.02->9.71 (d=-23.31) [K 13 RB 235]
+  m7 intrinsic: recal 4.904 (legacy capped 8.000, uncapped 17.904)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 6.89 delta -23.32 digest c583a99a73f2eba9 overlap 0
+episode 249: tic cap after 4200 tics, kills 0/4, hp 60, areas 26, ep_comp 53.90 (roll 58.71), rew 3.37 (intr 4.79), goals C15/E28/A61 | dream 249 ROLLBACK (COMP REGRESSED) eval 33.02->5.94 (d=-27.08) [K 13 RB 236]
+  m7 intrinsic: recal 4.787 (legacy capped 8.000, uncapped 15.782)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 5.51 delta -24.70 digest c583a99a73f2eba9 overlap 0
+episode 250: tic cap after 4200 tics, kills 0/4, hp 44, areas 22, ep_comp 50.28 (roll 56.18), rew 3.06 (intr 4.88), goals C12/E29/A59 | dream 250 ROLLBACK (COMP REGRESSED) eval 32.86->6.77 (d=-26.09) [K 13 RB 237]
+  m7 intrinsic: recal 4.882 (legacy capped 8.000, uncapped 17.471)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.13 delta -22.93 digest c583a99a73f2eba9 overlap 0
+episode 251: tic cap after 4200 tics, kills 0/4, hp 101, areas 24, ep_comp 51.82 (roll 54.87), rew 5.02 (intr 4.82), goals C5/E31/A57 | dream 251 ROLLBACK (COMP REGRESSED) eval 33.02->6.81 (d=-26.21) [K 13 RB 238]
+  m7 intrinsic: recal 4.820 (legacy capped 8.000, uncapped 16.345)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 5.90 delta -24.16 digest c583a99a73f2eba9 overlap 0
+episode 252: died after 3521 tics, kills 0/4, hp 0, areas 36, ep_comp 67.53 (roll 58.67), rew 0.56 (intr 4.60), goals C4/E26/A40 | dream 252 ROLLBACK (COMP REGRESSED) eval 33.02->6.45 (d=-26.57) [K 13 RB 239]
+  m7 intrinsic: recal 4.599 (legacy capped 8.000, uncapped 13.134)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 7.30 delta -22.91 digest c583a99a73f2eba9 overlap 0
+episode 253: tic cap after 4200 tics, kills 0/4, hp 26, areas 31, ep_comp 65.73 (roll 60.79), rew 5.26 (intr 4.67), goals C4/E37/A48 | dream 253 ROLLBACK (COMP REGRESSED) eval 36.06->19.03 (d=-17.03) [K 13 RB 240]
+  m7 intrinsic: recal 4.673 (legacy capped 8.000, uncapped 14.088)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 28.98 delta -1.08 digest c583a99a73f2eba9 overlap 0
+episode 254: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 51.99 (roll 58.15), rew 4.51 (intr 4.81), goals C9/E25/A50 | dream 254 ROLLBACK (COMP REGRESSED) eval 36.06->14.24 (d=-21.82) [K 13 RB 241]
+  m7 intrinsic: recal 4.813 (legacy capped 8.000, uncapped 16.225)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.56 delta -22.50 digest c583a99a73f2eba9 overlap 0
+episode 255: tic cap after 4200 tics, kills 0/4, hp 71, areas 26, ep_comp 56.99 (roll 57.80), rew 4.48 (intr 4.91), goals C6/E34/A64 | dream 255 ROLLBACK (COMP REGRESSED) eval 33.02->28.81 (d=-4.21) [K 13 RB 242]
+  m7 intrinsic: recal 4.912 (legacy capped 8.000, uncapped 18.058)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 12.74 delta -17.32 digest c583a99a73f2eba9 overlap 0
+episode 256: tic cap after 4200 tics, kills 1/4, hp 45, areas 37, ep_comp 85.16 (roll 66.01), rew 7.59 (intr 4.90), goals C12/E28/A51 | dream 256 ROLLBACK (COMP REGRESSED) eval 32.86->18.56 (d=-14.30) [K 13 RB 243]
+  m7 intrinsic: recal 4.895 (legacy capped 8.000, uncapped 17.727)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 13.56 delta -16.65 digest c583a99a73f2eba9 overlap 0
+episode 257: tic cap after 4200 tics, kills 0/4, hp 101, areas 20, ep_comp 48.52 (roll 60.76), rew 4.54 (intr 4.74), goals C6/E34/A62 | dream 257 ROLLBACK (COMP REGRESSED) eval 33.02->13.57 (d=-19.45) [K 13 RB 244]
+  m7 intrinsic: recal 4.744 (legacy capped 8.000, uncapped 15.105)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 10.30 delta -19.75 digest c583a99a73f2eba9 overlap 0
+episode 258: tic cap after 4200 tics, kills 0/4, hp 100, areas 25, ep_comp 53.88 (roll 58.70), rew 4.87 (intr 4.87), goals C12/E30/A63 | dream 258 ROLLBACK (COMP REGRESSED) eval 33.02->10.64 (d=-22.38) [K 13 RB 245]
+  m7 intrinsic: recal 4.874 (legacy capped 8.000, uncapped 17.320)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 8.01 delta -22.04 digest c583a99a73f2eba9 overlap 0
+episode 259: tic cap after 4200 tics, kills 0/4, hp 72, areas 41, ep_comp 82.85 (roll 65.94), rew 6.18 (intr 4.90), goals C13/E28/A58 | dream 259 ROLLBACK (COMP REGRESSED) eval 36.06->-2.69 (d=-38.76) [K 13 RB 246]
+  m7 intrinsic: recal 4.895 (legacy capped 8.000, uncapped 17.723)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand -2.69 delta -32.90 digest c583a99a73f2eba9 overlap 0
+episode 260: tic cap after 4200 tics, kills 0/4, hp 72, areas 22, ep_comp 53.82 (roll 62.30), rew 7.57 (intr 4.76), goals C5/E36/A52 | dream 260 ROLLBACK (COMP REGRESSED) eval 36.06->-0.86 (d=-36.92) [K 13 RB 247]
+  m7 intrinsic: recal 4.765 (legacy capped 8.000, uncapped 15.430)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand -1.51 delta -31.72 digest c583a99a73f2eba9 overlap 0
+episode 261: tic cap after 4200 tics, kills 0/4, hp 47, areas 34, ep_comp 71.01 (roll 64.92), rew 6.27 (intr 4.77), goals C3/E38/A39 | dream 261 ROLLBACK (COMP REGRESSED) eval 33.02->18.46 (d=-14.56) [K 13 RB 248]
+  m7 intrinsic: recal 4.767 (legacy capped 8.000, uncapped 15.472)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 7.78 delta -22.43 digest c583a99a73f2eba9 overlap 0
+episode 262: tic cap after 4200 tics, kills 0/4, hp 102, areas 29, ep_comp 62.46 (roll 64.18), rew 5.92 (intr 4.82), goals C7/E36/A68 | dream 262 ROLLBACK (COMP REGRESSED) eval 36.06->10.45 (d=-25.61) [K 13 RB 249]
+  m7 intrinsic: recal 4.816 (legacy capped 8.000, uncapped 16.265)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 17.12 delta -13.09 digest c583a99a73f2eba9 overlap 0
+episode 263: tic cap after 4200 tics, kills 0/4, hp 102, areas 31, ep_comp 66.65 (roll 64.92), rew 6.13 (intr 4.88), goals C6/E30/A64 | dream 263 ROLLBACK (COMP REGRESSED) eval 36.06->7.73 (d=-28.33) [K 13 RB 250]
+  m7 intrinsic: recal 4.877 (legacy capped 8.000, uncapped 17.363)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 8.21 delta -21.84 digest c583a99a73f2eba9 overlap 0
+episode 264: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 66.95 (roll 65.53), rew 6.21 (intr 4.96), goals C6/E30/A63 | dream 264 ROLLBACK (COMP REGRESSED) eval 33.02->4.00 (d=-29.02) [K 13 RB 251]
+  m7 intrinsic: recal 4.963 (legacy capped 8.000, uncapped 19.147)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 11.68 delta -18.53 digest c583a99a73f2eba9 overlap 0
+episode 265: tic cap after 4200 tics, kills 0/4, hp 44, areas 27, ep_comp 57.50 (roll 63.12), rew 3.84 (intr 4.91), goals C9/E31/A65 | dream 265 ROLLBACK (COMP REGRESSED) eval 33.02->9.14 (d=-23.88) [K 13 RB 252]
+  m7 intrinsic: recal 4.905 (legacy capped 8.000, uncapped 17.926)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 9.15 delta -20.91 digest c583a99a73f2eba9 overlap 0
+episode 266: tic cap after 4200 tics, kills 0/4, hp 53, areas 30, ep_comp 61.84 (roll 62.74), rew 4.01 (intr 4.80), goals C1/E32/A59 | dream 266 ROLLBACK (COMP REGRESSED) eval 36.06->9.31 (d=-26.75) [K 13 RB 253]
+  m7 intrinsic: recal 4.801 (legacy capped 8.000, uncapped 16.015)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 9.39 delta -20.66 digest c583a99a73f2eba9 overlap 0
+episode 267: tic cap after 4200 tics, kills 0/4, hp 102, areas 30, ep_comp 62.87 (roll 62.78), rew 5.89 (intr 4.89), goals C10/E26/A61 | dream 267 ROLLBACK (COMP REGRESSED) eval 33.02->21.74 (d=-11.28) [K 13 RB 254]
+  m7 intrinsic: recal 4.885 (legacy capped 8.000, uncapped 17.529)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 13.29 delta -16.77 digest c583a99a73f2eba9 overlap 0
+episode 268: tic cap after 4200 tics, kills 0/4, hp 44, areas 30, ep_comp 63.00 (roll 62.85), rew 4.72 (intr 4.71), goals C5/E26/A46 | dream 268 ROLLBACK (COMP REGRESSED) eval 33.02->15.04 (d=-17.98) [K 13 RB 255]
+  m7 intrinsic: recal 4.708 (legacy capped 8.000, uncapped 14.575)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 16.57 delta -13.65 digest c583a99a73f2eba9 overlap 0
+episode 269: tic cap after 4200 tics, kills 0/4, hp 100, areas 21, ep_comp 45.56 (roll 57.66), rew 3.20 (intr 4.70), goals C4/E35/A64 | dream 269 ROLLBACK (COMP REGRESSED) eval 33.02->23.25 (d=-9.77) [K 13 RB 256]
+  m7 intrinsic: recal 4.704 (legacy capped 8.000, uncapped 14.521)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 12.45 delta -17.61 digest c583a99a73f2eba9 overlap 0
+episode 270: tic cap after 4200 tics, kills 0/4, hp 102, areas 32, ep_comp 66.03 (roll 60.17), rew 6.26 (intr 5.01), goals C6/E34/A52 | dream 270 ROLLBACK (COMP REGRESSED) eval 36.06->24.23 (d=-11.83) [K 13 RB 257]
+  m7 intrinsic: recal 5.015 (legacy capped 8.000, uncapped 20.359)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 35.24 delta +5.18 digest c583a99a73f2eba9 overlap 0
+episode 271: tic cap after 4200 tics, kills 0/4, hp 101, areas 25, ep_comp 55.65 (roll 58.82), rew 5.81 (intr 4.86), goals C5/E31/A61 | dream 271 ROLLBACK (COMP REGRESSED) eval 36.06->4.73 (d=-31.33) [K 13 RB 258]
+  m7 intrinsic: recal 4.859 (legacy capped 8.000, uncapped 17.025)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 4.21 delta -25.85 digest c583a99a73f2eba9 overlap 0
+episode 272: tic cap after 4200 tics, kills 0/4, hp 101, areas 34, ep_comp 69.00 (roll 61.87), rew 6.05 (intr 4.95), goals C8/E36/A64 | dream 272 ROLLBACK (COMP REGRESSED) eval 36.06->25.72 (d=-10.34) [K 13 RB 259]
+  m7 intrinsic: recal 4.949 (legacy capped 8.000, uncapped 18.834)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 19.05 delta -11.01 digest c583a99a73f2eba9 overlap 0
+episode 273: tic cap after 4200 tics, kills 0/4, hp 101, areas 24, ep_comp 53.75 (roll 59.43), rew 5.34 (intr 4.84), goals C10/E29/A64 | dream 273 ROLLBACK (COMP REGRESSED) eval 33.02->15.09 (d=-17.93) [K 13 RB 260]
+  m7 intrinsic: recal 4.837 (legacy capped 8.000, uncapped 16.637)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 14.30 delta -15.76 digest c583a99a73f2eba9 overlap 0
+episode 274: tic cap after 4200 tics, kills 0/4, hp 102, areas 23, ep_comp 52.44 (roll 57.34), rew 4.76 (intr 4.76), goals C10/E29/A58 | dream 274 ROLLBACK (COMP REGRESSED) eval 33.02->13.75 (d=-19.27) [K 13 RB 261]
+  m7 intrinsic: recal 4.757 (legacy capped 8.000, uncapped 15.303)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 12.07 delta -17.98 digest c583a99a73f2eba9 overlap 0
+episode 275: tic cap after 4200 tics, kills 0/4, hp 102, areas 22, ep_comp 49.41 (roll 54.96), rew 4.69 (intr 4.74), goals C18/E27/A70 | dream 275 ROLLBACK (COMP REGRESSED) eval 36.06->15.97 (d=-20.09) [K 13 RB 262]
+  m7 intrinsic: recal 4.740 (legacy capped 8.000, uncapped 15.052)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 17.14 delta -13.08 digest c583a99a73f2eba9 overlap 0
+episode 276: died after 3829 tics, kills 0/4, hp 0, areas 45, ep_comp 83.46 (roll 63.51), rew 2.14 (intr 4.71), goals C10/E31/A30 | dream 276 ROLLBACK (COMP REGRESSED) eval 32.86->27.23 (d=-5.63) [K 13 RB 263]
+  m7 intrinsic: recal 4.713 (legacy capped 8.000, uncapped 14.642)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 15.54 delta -14.51 digest c583a99a73f2eba9 overlap 0
+episode 277: tic cap after 4200 tics, kills 0/4, hp 102, areas 22, ep_comp 50.34 (roll 59.56), rew 4.71 (intr 4.81), goals C23/E24/A71 | dream 277 ROLLBACK (COMP REGRESSED) eval 33.02->16.93 (d=-16.09) [K 13 RB 264]
+  m7 intrinsic: recal 4.810 (legacy capped 8.000, uncapped 16.172)
+  m7 held-out (4 seeds from 3353411584): parent 30.21 cand 15.36 delta -14.85 digest c583a99a73f2eba9 overlap 0
+episode 278: tic cap after 4200 tics, kills 0/4, hp 100, areas 17, ep_comp 41.54 (roll 54.16), rew 3.68 (intr 4.88), goals C10/E35/A60 | dream 278 ROLLBACK (COMP REGRESSED) eval 36.06->8.20 (d=-27.86) [K 13 RB 265]
+  m7 intrinsic: recal 4.881 (legacy capped 8.000, uncapped 17.439)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 10.93 delta -19.12 digest c583a99a73f2eba9 overlap 0
+episode 279: tic cap after 4200 tics, kills 0/4, hp 102, areas 29, ep_comp 62.51 (roll 56.66), rew 5.59 (intr 4.94), goals C13/E32/A62 | dream 279 ROLLBACK (COMP REGRESSED) eval 32.86->-0.58 (d=-33.44) [K 13 RB 266]
+  m7 intrinsic: recal 4.938 (legacy capped 8.000, uncapped 18.606)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 0.74 delta -29.31 digest c583a99a73f2eba9 overlap 0
+episode 280: tic cap after 4200 tics, kills 0/4, hp 102, areas 28, ep_comp 59.80 (roll 57.60), rew 5.66 (intr 4.81), goals C4/E34/A51 | dream 280 ROLLBACK (COMP REGRESSED) eval 33.02->6.32 (d=-26.70) [K 13 RB 267]
+  m7 intrinsic: recal 4.813 (legacy capped 8.000, uncapped 16.222)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 7.30 delta -22.76 digest c583a99a73f2eba9 overlap 0
+episode 281: tic cap after 4200 tics, kills 0/4, hp 62, areas 28, ep_comp 59.52 (roll 58.18), rew 5.73 (intr 4.75), goals C5/E37/A62 | dream 281 ROLLBACK (COMP REGRESSED) eval 32.86->8.83 (d=-24.03) [K 13 RB 268]
+  m7 intrinsic: recal 4.752 (legacy capped 8.000, uncapped 15.227)
+  m7 held-out (4 seeds from 3353411584): parent 30.06 cand 5.35 delta -24.70 digest c583a99a73f2eba9 overlap 0

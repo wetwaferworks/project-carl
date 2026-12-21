@@ -1,0 +1,11 @@
+version=m7
+next_episode=2
+seed_cursor=2
+episodes_completed=1
+total_dreams=1
+total_keeps=1
+total_rollbacks=0
+total_aborts=0
+rolling_ep_comp=8.564615
+ep_comp_count=1
+last_weight_sha256=4c0f0fd853a4c1a61752e0a3b66acc6c9d1d335f3e97f55bcb6e407b92fcd85f
