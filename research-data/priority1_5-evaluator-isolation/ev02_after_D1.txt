@@ -1,0 +1,1 @@
+EVAL D_FreshGate    mean=36.332981 seeds=[34.999580, 40.763084, 38.998829, 30.570425] init=[3bafd1f854c8ed65,306ffa145ad40174,1a1edea482b1cd7d,2d88895fdbb8c53c] act_hash=[9f1b1328d8bdd1bd,c6c1dadec730e8f2,1f49bef13b7ff10e,a3cbc8500d909828] steps=[262,262,262,262]

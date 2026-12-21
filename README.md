@@ -12,7 +12,8 @@ This repository gathers the source, model weights, reports and run data in one p
   1. Actions with negative advantage still received a positive imitation weight, because the weight was floored at +0.20.
   2. About 92.9% of the output probability sat on the 119 unused output classes (Doom uses 9 of the 128 Genesis outputs).
   3. `--dream-lr 0.0` was silently ignored and fell back to the default learning rate of 0.02.
-- Priority 1 also found that the training-gate evaluator is not deterministic: identical weights on identical seeds scored 36.333, 36.333 and 34.070. Priority 1.5 (Evaluator Isolation) is investigating that.
+- Priority 1 also found that the training-gate evaluator is not deterministic: identical weights on identical seeds scored 36.333, 36.333 and 34.070.
+- Priority 1.5 (Evaluator Isolation) traced that to leftover audio state in hs-doom (`core->audio_err` and the software SFX mixer channels `g_chans[]`) that survived between evaluations. The experimental branch now resets that state, records more state in the digest, and journals unchanged candidates as `NO_CHANGE` instead of `KEEP`. See `reports/priority1_5_evaluator_isolation_20261221/`.
 
 ## Layout
 
@@ -24,10 +25,11 @@ This repository gathers the source, model weights, reports and run data in one p
 | `src/genesis-doom-nightmare/` | The original Genesis Doom Nightmare source |
 | `src/workstation-snapshot/` | Source snapshot kept with the Workstation report folder |
 | `weights/` | The three key checkpoints, with `weights/README.md` listing the SHA-256 of every checkpoint in the repository |
-| `reports/` | The M8 extended dream report and the Priority 1 commission report |
+| `reports/` | The M8 extended dream report, the Priority 1 commission report, and the Priority 1.5 evaluator isolation report |
 | `research-data/genesis-doom-nightmare/` | Workstation research folder: milestone runs and archives, handhold demos, head-to-head, overnight runs, and the M8 extended dream campaign, including journals, episode CSVs, manifests, logs and saved checkpoints |
 | `research-data/learner-correctness-audit/` | Data from the Priority 1 learner correctness audit (learning-rate sweeps, finite-difference checks, policy checks) |
 | `research-data/priority1-runs/` | Priority 1 runs: zero-LR check, noise floor, four-arm factorial (A to D), incumbent micro-learning-rate sweep |
+| `research-data/priority1_5-evaluator-isolation/` | Priority 1.5 evidence: evaluation-order results, first-divergence trace, isolation harness source, zero-LR verification run |
 
 Each source folder builds with `./build.sh` on Linux or `build_win.bat` on Windows. Doom game data (`DOOM.WAD`, `DOOM2.WAD`, `freedoom1.wad`) is not included and must be supplied locally.
 
