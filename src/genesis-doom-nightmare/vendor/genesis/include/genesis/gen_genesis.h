@@ -157,6 +157,14 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
                         size_t extra_len, const char *path);
 int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
                         size_t *extra_len, const char *path);
+
+/* Item 3 format "GNCK2": the same checkpoint with each family's
+ * weights stored as UDEC16 counts plus fp32 group scales
+ * (genesis/gen_udec16.h) instead of raw fp32. The extra state blob
+ * is carried verbatim, exactly as in GNCK1. gen_checkpoint_load
+ * accepts both GNCK1 and GNCK2; this saver writes GNCK2 only. */
+int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
+                               size_t extra_len, const char *path);
 void gen_model_digest_file(const char *path, char out[65]);
 
 /* ---- forward (the one shared computation) ---- */

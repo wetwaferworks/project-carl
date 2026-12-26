@@ -1,6 +1,7 @@
 /* Genesis miniature: RNG, model storage, initialization, digests,
  * checkpoints. See gen_genesis.h and genesis/docs/SHAPE-INVENTORY.md. */
 #include "genesis/gen_genesis.h"
+#include "genesis/gen_udec16.h"
 #include "gen_internal.h"
 
 #include "mjolnir/mj_hash.h"
@@ -219,6 +220,8 @@ void gen_model_digest_file(const char *path, char out[65]) {
 
 #define GEN_CKPT_MAGIC "GNCK1"
 #define GEN_CKPT_VERSION 1u
+#define GEN_CKPT2_MAGIC "GNCK2"
+#define GEN_CKPT2_VERSION 2u
 
 int gen_checkpoint_save(const gen_model *m, const void *extra,
                         size_t extra_len, const char *path) {
@@ -248,6 +251,99 @@ done:
     return rc;
 }
 
+/* ---------------- checkpoints ("GNCK2", Item 3) ----------------
+ * Layout mirrors GNCK1 field for field, with the weight payload
+ * replaced: per family a u64 count, a u64 group count, that many
+ * fp32 group scales, then the UDEC16 code stream (GEN_UDEC16_GROUP
+ * uint16 codes per group, short last group zero-code padded). The
+ * extra state blob follows verbatim, as in GNCK1. */
+
+int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
+                               size_t extra_len, const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (!f) return -1;
+    int rc = -1;
+    uint32_t ver = GEN_CKPT2_VERSION;
+    uint64_t elen = (uint64_t)extra_len;
+    if (fwrite(GEN_CKPT2_MAGIC, 1, 5, f) != 5) goto done;
+    if (fwrite(&ver, sizeof ver, 1, f) != 1) goto done;
+    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+        uint64_t cnt = (uint64_t)gen_counts[fam];
+        uint64_t ngr = (uint64_t)gen_udec16_groups((int)gen_counts[fam]);
+        uint8_t *codes = (uint8_t *)malloc((size_t)ngr * GEN_UDEC16_GROUP * 2);
+        float *scales = (float *)malloc((size_t)ngr * sizeof(float));
+        if (!codes || !scales) {
+            free(codes);
+            free(scales);
+            goto done;
+        }
+        gen_udec16_quant_row(m->fam[fam], (int)gen_counts[fam], codes, scales);
+        int ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
+            && fwrite(&ngr, sizeof ngr, 1, f) == 1
+            && fwrite(scales, sizeof(float), (size_t)ngr, f) == (size_t)ngr
+            && fwrite(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
+                == (size_t)ngr * GEN_UDEC16_GROUP * 2;
+        free(codes);
+        free(scales);
+        if (!ok) goto done;
+    }
+    if (fwrite(&elen, sizeof elen, 1, f) != 1) goto done;
+    if (elen > 0 && fwrite(extra, 1, (size_t)elen, f) != (size_t)elen)
+        goto done;
+    {
+        int cres = fclose(f);
+        f = NULL;
+        if (cres == 0) rc = 0;
+    }
+done:
+    if (f) fclose(f);
+    return rc;
+}
+
+static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
+                                     size_t extra_cap, size_t *extra_len) {
+    int rc = -1;
+    uint32_t ver = 0;
+    if (fread(&ver, sizeof ver, 1, f) != 1) goto done;
+    if (ver != GEN_CKPT2_VERSION) goto done;
+    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+        uint64_t cnt = 0;
+        uint64_t ngr = 0;
+        if (fread(&cnt, sizeof cnt, 1, f) != 1) goto done;
+        if (cnt != (uint64_t)gen_counts[fam]) goto done;
+        if (fread(&ngr, sizeof ngr, 1, f) != 1) goto done;
+        if (ngr != (uint64_t)gen_udec16_groups((int)gen_counts[fam]))
+            goto done;
+        uint8_t *codes = (uint8_t *)malloc((size_t)ngr * GEN_UDEC16_GROUP * 2);
+        float *scales = (float *)malloc((size_t)ngr * sizeof(float));
+        if (!codes || !scales) {
+            free(codes);
+            free(scales);
+            goto done;
+        }
+        int ok = fread(scales, sizeof(float), (size_t)ngr, f) == (size_t)ngr
+            && fread(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
+                == (size_t)ngr * GEN_UDEC16_GROUP * 2;
+        if (ok)
+            gen_udec16_decode_row(codes, scales, (int)gen_counts[fam],
+                                  m->fam[fam]);
+        free(codes);
+        free(scales);
+        if (!ok) goto done;
+    }
+    {
+        uint64_t elen = 0;
+        if (fread(&elen, sizeof elen, 1, f) != 1) goto done;
+        if (elen > (uint64_t)extra_cap) goto done;
+        if (elen > 0 && fread(extra, 1, (size_t)elen, f) != (size_t)elen)
+            goto done;
+        if (extra_len) *extra_len = (size_t)elen;
+    }
+    rc = 0;
+done:
+    return rc;
+}
+
 int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
                         size_t *extra_len, const char *path) {
     FILE *f = fopen(path, "rb");
@@ -256,6 +352,10 @@ int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
     char magic[5];
     uint32_t ver = 0;
     if (fread(magic, 1, 5, f) != 5) goto done;
+    if (memcmp(magic, GEN_CKPT2_MAGIC, 5) == 0) {
+        rc = gen_checkpoint_load_gnck2(f, m, extra, extra_cap, extra_len);
+        goto done;
+    }
     if (memcmp(magic, GEN_CKPT_MAGIC, 5) != 0) goto done;
     if (fread(&ver, sizeof ver, 1, f) != 1) goto done;
     if (ver != GEN_CKPT_VERSION) goto done;
