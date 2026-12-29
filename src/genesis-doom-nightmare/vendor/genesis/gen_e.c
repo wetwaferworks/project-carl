@@ -34,24 +34,31 @@ size_t gen_e_count(void) {
 }
 
 gen_model_e *gen_e_create(void) {
-    if (gen_e_count() != GEN_COUNT_VARIANT_E) return NULL;
-    gen_model_e *m = (gen_model_e *)calloc(1, sizeof(*m));
-    if (!m) return NULL;
+    gen_model_e *m = gen_e_count() == GEN_COUNT_VARIANT_E
+                         ? (gen_model_e *)calloc(1, sizeof(*m))
+                         : NULL;
     size_t nb = (size_t)GE_BLOCKS * GE_D * GE_D;
     size_t nv = (size_t)GE_BLOCKS * GE_D;
-    m->E = (float *)calloc((size_t)GEN_V * GE_D, sizeof(float));
-    m->PE = (float *)calloc((size_t)GEN_TMAX * GE_D, sizeof(float));
-    m->W1 = (float *)calloc(nb, sizeof(float));
-    m->W2 = (float *)calloc(nb, sizeof(float));
-    m->b1 = (float *)calloc(nv, sizeof(float));
-    m->b2 = (float *)calloc(nv, sizeof(float));
-    m->head = (float *)calloc((size_t)GEN_V * GE_D, sizeof(float));
-    m->hb = (float *)calloc(GEN_V, sizeof(float));
-    if (!m->E || !m->PE || !m->W1 || !m->W2 || !m->b1 || !m->b2
-        || !m->head || !m->hb) {
-        gen_e_free(m);
+    float *E = m ? (float *)calloc((size_t)GEN_V * GE_D,
+                                   sizeof(float)) : NULL;
+    float *PE = m ? (float *)calloc((size_t)GEN_TMAX * GE_D,
+                                    sizeof(float)) : NULL;
+    float *W1 = m ? (float *)calloc(nb, sizeof(float)) : NULL;
+    float *W2 = m ? (float *)calloc(nb, sizeof(float)) : NULL;
+    float *b1 = m ? (float *)calloc(nv, sizeof(float)) : NULL;
+    float *b2 = m ? (float *)calloc(nv, sizeof(float)) : NULL;
+    float *head = m ? (float *)calloc((size_t)GEN_V * GE_D,
+                                      sizeof(float)) : NULL;
+    float *hb = m ? (float *)calloc(GEN_V, sizeof(float)) : NULL;
+    if (!m) return NULL;
+    if (!E || !PE || !W1 || !W2 || !b1 || !b2 || !head || !hb) {
+        free(E); free(PE); free(W1); free(W2);
+        free(b1); free(b2); free(head); free(hb);
+        free(m);
         return NULL;
     }
+    m->E = E; m->PE = PE; m->W1 = W1; m->W2 = W2;
+    m->b1 = b1; m->b2 = b2; m->head = head; m->hb = hb;
     GEN_ASSERT(m->E && m->PE && m->W1 && m->W2 && m->b1 && m->b2 && m->head && m->hb);
     return m;
 }

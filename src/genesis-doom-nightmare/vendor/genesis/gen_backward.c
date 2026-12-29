@@ -848,6 +848,35 @@ static float batch_loss(gen_model *m, const gen_config *cfg,
     return n ? total / (float)n : 0.0f;
 }
 
+float gen_fd_param_into(gen_model *m, const gen_config *cfg,
+                        const gen_example *batch, size_t n,
+                        int family, size_t index, float eps,
+                        gen_trace *tr) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(batch != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(family >= 0 && family < GEN_FAM_COUNT);
+    GEN_ASSERT(index < gen_model_family_count(family));
+    GEN_ASSERT(eps > 0.0f);
+    float *p = gen_model_params(m, family);
+    GEN_ASSERT(p != NULL);
+    float orig = p[index];
+    p[index] = orig + eps;
+    float lp = batch_loss(m, cfg, batch, n, tr);
+    p[index] = orig - eps;
+    float lm = batch_loss(m, cfg, batch, n, tr);
+    p[index] = orig; /* restored bit-exactly */
+    GEN_ASSERT(p[index] == orig);
+    return (lp - lm) / (2.0f * eps);
+}
+
+/* Owning convenience form, in the tree's idiom (gen_forward over
+ * gen_forward_into, gen_batch_grad over gen_batch_grad_into):
+ * creates the trace at its declaration, delegates to
+ * gen_fd_param_into, and frees the trace on its only exit path.
+ * Callers inside loops use gen_fd_param_into with a caller-owned
+ * trace instead. */
 float gen_fd_param(gen_model *m, const gen_config *cfg,
                    const gen_example *batch, size_t n,
                    int family, size_t index, float eps) {
@@ -857,17 +886,11 @@ float gen_fd_param(gen_model *m, const gen_config *cfg,
     GEN_ASSERT(family >= 0 && family < GEN_FAM_COUNT);
     GEN_ASSERT(index < gen_model_family_count(family));
     GEN_ASSERT(eps > 0.0f);
-    float *p = gen_model_params(m, family);
-    float orig = p[index];
     gen_trace *tr = gen_trace_create();
-    p[index] = orig + eps;
-    float lp = batch_loss(m, cfg, batch, n, tr);
-    p[index] = orig - eps;
-    float lm = batch_loss(m, cfg, batch, n, tr);
-    p[index] = orig; /* restored bit-exactly */
-    GEN_ASSERT(p[index] == orig);
+    float result = gen_fd_param_into(m, cfg, batch, n, family,
+                                     index, eps, tr);
     gen_trace_free(tr);
-    return (lp - lm) / (2.0f * eps);
+    return result;
 }
 
 /* ---------------- optimizer and policy ---------------- */

@@ -72,35 +72,6 @@ static float batch_loss_only(const gen_model *m, const gen_config *cfg,
     return n ? total / (float)n : 0.0f;
 }
 
-/* Caller-owned form of gen_fd_param (gen_backward.c): the same
- * central difference over the same batch-mean loss, evaluated on
- * the caller's trace instead of a per-call one. The perturbation
- * sequence and the loss accumulation are gen_fd_param's own,
- * step for step: perturb by +eps, evaluate, perturb by -eps,
- * evaluate, restore bit-exactly, divide by 2*eps. Storage
- * provenance is the only difference. */
-static float fd_param_into(gen_model *m, const gen_config *cfg,
-                           const gen_example *batch, size_t n,
-                           int family, size_t index, float eps,
-                           gen_trace *tr) {
-    float *p = gen_model_params(m, family);
-    GEN_ASSERT(m != NULL);
-    GEN_ASSERT(cfg != NULL);
-    GEN_ASSERT(batch != NULL);
-    GEN_ASSERT(tr != NULL);
-    GEN_ASSERT(family >= 0 && family < GEN_FAM_COUNT);
-    GEN_ASSERT(index < gen_model_family_count(family));
-    GEN_ASSERT(eps > 0.0f);
-    float orig = p[index];
-    p[index] = orig + eps;
-    float lp = batch_loss_only(m, cfg, batch, n, tr);
-    p[index] = orig - eps;
-    float lm = batch_loss_only(m, cfg, batch, n, tr);
-    p[index] = orig; /* restored bit-exactly */
-    GEN_ASSERT(p[index] == orig);
-    return (lp - lm) / (2.0f * eps);
-}
-
 /* ---------------- ponder() ---------------- */
 
 int gen_ponder(const gen_model *m, const gen_config *cfg,
@@ -256,8 +227,8 @@ static void journal_abort(gen_journal *j, const char *txn_id,
  * state variable (Pass R4-b). Each helper is one stage with its
  * own contract; the stages run in the original order, no floating
  * point operation is reordered, and no evaluation or accumulation
- * order changes anywhere. The FD checker bodies above
- * (fd_param_into) are untouched. */
+ * order changes anywhere. The FD spot checks call the library
+ * gen_fd_param_into (gen_backward.c) over the workspace trace. */
 
 /* Prologue: refuse bad arguments, zero the result, and record
  * the transaction's timestamp, batch digest, and start digest.
@@ -388,8 +359,8 @@ static int learn_fd_probes_ok(gen_model *live, const gen_config *cfg,
         int fam = probes[pi].fam;
         size_t idx = probes[pi].idx;
         GEN_ASSERT(idx < gen_model_family_count(fam));
-        float fd = fd_param_into(live, cfg, train_batch, sub,
-                                 fam, idx, 1e-3f, ws->trace);
+        float fd = gen_fd_param_into(live, cfg, train_batch, sub,
+                                     fam, idx, 1e-3f, ws->trace);
         float an = ws->grads[fam][idx];
         /* batch_grad averaged over n_train; the FD subset mean
          * differs, so compare against the subset's own analytic
