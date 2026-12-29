@@ -23,6 +23,3 @@
 # pass that closes the site, never to silence the gate.
 #
 src/win_compat.h | h> static inline ssize_t gd_getline | realloc | if (n + 2 > *cap) { size_t nc = *cap * 2; char *p = (char *)realloc(*line, nc); if (!p) return -1; *line = p;
-tools/gnck_convert.c | int main | malloc | uint8_t *codes = (uint8_t *)malloc((size_t)ng * GEN_UDEC16_GROUP * 2);
-tools/gnck_convert.c | int main | malloc | float *scales = (float *)malloc((size_t)ng * sizeof(float));
-tools/gnck_convert.c | int main | malloc | float *dec = (float *)malloc((size_t)cols * sizeof(float));

@@ -110,18 +110,24 @@ static int conv_check_input(const char *in_path)
 
 /* Stage: allocate the checkpoint buffers and models, load the
  * GNCK1 input, save it as GNCK2, and load the written file back.
- * The two buffer allocations keep their original shape: plain
- * assignments after the size is known, owned by the run and freed
- * by main. Returns 0 on success. */
+ * The two buffers are allocated in this stage's leading
+ * declaration block, sized from the input size, owned by the run
+ * and freed by main. Returns 0 on success. */
 static int conv_load_convert_loadback(struct conv_run *r)
 {
+	long in_bytes = file_size(r->in_path);
+	size_t cap = in_bytes > 0 ? (size_t)in_bytes : 1;
+	uint8_t *extra = (uint8_t *)malloc(cap);
+	uint8_t *extra2 = (uint8_t *)malloc(cap);
+	gen_model *a = gen_model_create();
+	gen_model *b = gen_model_create();
 	GEN_ASSERT(r != NULL && r->in_path != NULL && r->out_path != NULL);
-	r->in_bytes = file_size(r->in_path);
-	r->cap = r->in_bytes > 0 ? (size_t)r->in_bytes : 1;
-	r->extra = (uint8_t *)malloc(r->cap);
-	r->extra2 = (uint8_t *)malloc(r->cap);
-	r->a = gen_model_create();
-	r->b = gen_model_create();
+	r->in_bytes = in_bytes;
+	r->cap = cap;
+	r->extra = extra;
+	r->extra2 = extra2;
+	r->a = a;
+	r->b = b;
 	if(!r->extra || !r->extra2 || !r->a || !r->b)
 	{
 		fprintf(stderr, "out of memory\n");
@@ -217,6 +223,53 @@ static void conv_measure_family(struct conv_run *r, struct conv_stats *s,
 	}
 }
 
+/* The largest family width in the model architecture: the bound
+ * every per-family conversion buffer must cover. */
+static size_t conv_max_family_cols(void)
+{
+	size_t max_cols = 0;
+	GEN_ASSERT(GEN_FAM_COUNT > 0);
+	for(int fam = 0; fam < GEN_FAM_COUNT; fam++)
+	{
+		size_t cols = gen_model_family_count(fam);
+		if(cols > max_cols)
+			max_cols = cols;
+	}
+	GEN_ASSERT(max_cols > 0);
+	return max_cols;
+}
+
+/* Stage: measure every family in order over shared conversion
+ * buffers. The buffers are allocated once in this stage's leading
+ * declaration block at the maximum sizes any family reaches
+ * (gen_udec16_groups grows with the width, so the widest family
+ * bounds the codes and scales buffers too), reused across
+ * families, and freed at the end. Returns 0 on success. */
+static int conv_measure_all(struct conv_run *r, struct conv_stats *s)
+{
+	size_t max_cols = conv_max_family_cols();
+	int max_ng = gen_udec16_groups((int)max_cols);
+	uint8_t *codes = (uint8_t *)malloc((size_t)max_ng * GEN_UDEC16_GROUP * 2);
+	float *scales = (float *)malloc((size_t)max_ng * sizeof(float));
+	float *dec = (float *)malloc(max_cols * sizeof(float));
+	GEN_ASSERT(r != NULL && s != NULL);
+	GEN_ASSERT(max_cols > 0 && max_ng > 0);
+	if(!codes || !scales || !dec)
+	{
+		fprintf(stderr, "out of memory\n");
+		free(codes);
+		free(scales);
+		free(dec);
+		return 1;
+	}
+	for(int fam = 0; fam < GEN_FAM_COUNT; fam++)
+		conv_measure_family(r, s, fam, codes, scales, dec);
+	free(codes);
+	free(scales);
+	free(dec);
+	return 0;
+}
+
 /* Stage: print the conversion report. The binary16-scale
  * equivalent of the same payload: identical framing, scales at
  * 2 bytes per group instead of 4. */
@@ -263,26 +316,10 @@ int main(int argc, char **argv)
 	GEN_ASSERT(r.a != NULL && r.b != NULL && r.extra != NULL && r.extra2 != NULL);
 	conv_stats_init(&s);
 	/* Fidelity of the representation change, measured on the
-	 * loaded parameters family by family. The per-group
-	 * conversion buffers are allocated inside this loop and
-	 * freed at the end of each iteration, as before. */
-	for(int fam = 0; fam < GEN_FAM_COUNT; fam++)
-	{
-		int cols = (int)gen_model_family_count(fam);
-		int ng = gen_udec16_groups(cols);
-		uint8_t *codes = (uint8_t *)malloc((size_t)ng * GEN_UDEC16_GROUP * 2);
-		float *scales = (float *)malloc((size_t)ng * sizeof(float));
-		float *dec = (float *)malloc((size_t)cols * sizeof(float));
-		if(!codes || !scales || !dec)
-		{
-			fprintf(stderr, "out of memory\n");
-			return 1;
-		}
-		conv_measure_family(&r, &s, fam, codes, scales, dec);
-		free(codes);
-		free(scales);
-		free(dec);
-	}
+	 * loaded parameters family by family over the shared buffers
+	 * conv_measure_all allocates once at declaration scope. */
+	if(conv_measure_all(&r, &s))
+		return 1;
 	s.rel_l2 = s.sum_w > 0.0 ? sqrt(s.sum_e / s.sum_w) : 0.0;
 	GEN_ASSERT(s.groups > 0 && s.rel_l2 >= 0.0);
 	conv_report(&r, &s);
