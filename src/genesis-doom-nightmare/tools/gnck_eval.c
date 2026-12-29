@@ -27,24 +27,41 @@ struct eval_run {
 	char digest[65];
 };
 
+/* The checkpoint file's size in bytes, or -1 when it cannot be
+ * stat'ed. Lets eval_load size its buffer in a declaration
+ * initializer, before any statement runs. */
+static long eval_file_size(const char *path)
+{
+	GEN_ASSERT(path != NULL);
+	struct stat st;
+	if(stat(path, &st))
+		return -1;
+	GEN_ASSERT(st.st_size > 0);
+	return (long)st.st_size;
+}
+
 /* Stage: size and allocate the checkpoint buffer, create the
- * model, and load the checkpoint into it. The buffer allocation
- * keeps its original shape: a plain assignment after the file
- * size is known, owned by the run and freed by main. Returns 0
+ * model, and load the checkpoint into it. The buffer is allocated
+ * in this stage's leading declaration block, sized by the file
+ * size helper, owned by the run and freed by main. Returns 0
  * on success. */
 static int eval_load(struct eval_run *r)
 {
+	long size = eval_file_size(r->path);
+	uint8_t *extra = (uint8_t *)malloc(size > 0 ? (size_t)size : 1);
+	gen_model *m = gen_model_create();
 	GEN_ASSERT(r != NULL && r->path != NULL);
-	struct stat st;
-	if(stat(r->path, &st))
+	if(size < 0)
 	{
+		gen_model_free(m);
+		free(extra);
 		fprintf(stderr, "cannot stat %s\n", r->path);
 		return 1;
 	}
-	r->cap = (size_t)st.st_size;
+	r->cap = (size_t)size;
 	GEN_ASSERT(r->cap > 0);
-	r->extra = (uint8_t *)malloc(r->cap);
-	r->m = gen_model_create();
+	r->extra = extra;
+	r->m = m;
 	if(!r->extra || !r->m)
 	{
 		fprintf(stderr, "out of memory\n");
@@ -63,16 +80,32 @@ static int eval_load(struct eval_run *r)
 
 /* Stage: print the checkpoint header, then generate and evaluate
  * each task and split dataset in the original order, printing
- * mean loss and label accuracy per cell. The dataset generate
- * and eval calls stay inside this stage's task and split loops,
- * as before. Returns 0 on success. */
+ * mean loss and label accuracy per cell. The dataset buffers and
+ * the eval trace are allocated once in this stage's leading
+ * declaration block, sized for the run's worst case (the run's n
+ * is fixed, T is 32, and a task needs at most 3 token arrays per
+ * example), and the loops call the caller owned into forms, so
+ * no acquiring call is reachable from any loop here. Returns 0
+ * on success. */
 static int eval_run_tasks(struct eval_run *r)
 {
+	gen_example *ex = (gen_example *)calloc((size_t)(r->n > 0 ? r->n : 1), sizeof(gen_example));
+	int32_t *storage = (int32_t *)calloc((size_t)(r->n > 0 ? r->n : 1) * 3u * 32u, sizeof(int32_t));
+	gen_trace *tr = gen_trace_create();
 	GEN_ASSERT(r != NULL && r->m != NULL);
+	if(!ex || !storage || !tr)
+	{
+		fprintf(stderr, "out of memory\n");
+		free(ex);
+		free(storage);
+		gen_trace_free(tr);
+		return 1;
+	}
 	printf("checkpoint  %s\n", r->path);
 	printf("digest      %s\n", r->digest);
 	gen_config cfg;
 	gen_config_init(&cfg);
+	gen_dataset ds;
 	const int tasks[3] = {GEN_TASK_T1, GEN_TASK_T2, GEN_TASK_T3};
 	const int splits[2] = {GEN_SPLIT_VAL, GEN_SPLIT_TEST};
 	const char *split_name[2] = {"val", "test"};
@@ -82,19 +115,23 @@ static int eval_run_tasks(struct eval_run *r)
 		{
 			GEN_ASSERT(r->n > 0);
 			uint64_t seed = 0x5EED0000ull + (uint64_t)tasks[ti] * 1000ull + (uint64_t)splits[si] * 77ull;
-			gen_dataset ds;
-			if(gen_dataset_generate(&ds, tasks[ti], splits[si], (size_t)r->n, 32, seed))
+			if(gen_dataset_generate_into(&ds, tasks[ti], splits[si], (size_t)r->n, 32, seed, ex, storage))
 			{
 				fprintf(stderr, "dataset generate failed (task %d, split %d)\n", tasks[ti], splits[si]);
+				free(ex);
+				free(storage);
+				gen_trace_free(tr);
 				return 1;
 			}
 			float loss = 0.f;
 			float acc = 0.f;
-			gen_dataset_eval(r->m, &cfg, &ds, &loss, &acc);
+			gen_dataset_eval_into(r->m, &cfg, &ds, &loss, &acc, tr);
 			printf("T%d %-4s n=%d loss %.6f acc %.4f\n", tasks[ti], split_name[si], r->n, (double)loss, (double)acc);
-			gen_dataset_free(&ds);
 		}
 	}
+	free(ex);
+	free(storage);
+	gen_trace_free(tr);
 	return 0;
 }
 

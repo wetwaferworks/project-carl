@@ -22,8 +22,9 @@
 #define GEN_MASK_TOKEN 0
 
 /* Chain tables from a fixed generator seed (Pass R4-d stage: the
- * tables and their ready flag stay owned by gen_dataset_generate;
- * this stage fills them once, in the original order). */
+ * tables and their ready flag stay owned by
+ * gen_dataset_generate_into; this stage fills them once, in the
+ * original order). */
 static void dataset_chain_init(int32_t *next1, int32_t *next2,
                                int *ready) {
     GEN_ASSERT(next1 != NULL && next2 != NULL && ready != NULL);
@@ -129,27 +130,30 @@ static int dataset_gen_one(gen_dataset *ds, int task, size_t i,
     return 0;
 }
 
-int gen_dataset_generate(gen_dataset *ds, int task, int split,
-                         size_t n, int T, uint64_t seed) {
-    (void)split;
-    if (!ds || T < 4 || T > GEN_TMAX || n == 0) return -1;
+/* Caller owned storage form of gen_dataset_generate: the caller
+ * supplies the example array (n elements) and the token storage
+ * (n * arrays * T elements; arrays is 3 for GEN_TASK_T2, else 1),
+ * allocated once at its own declaration scope, and keeps ownership
+ * of both on every path: this form never frees them. Validation
+ * failure leaves ds untouched and returns -1. A rejected task
+ * leaves ds->ex and ds->storage NULL with n and T set, exactly as
+ * the owning form leaves them. The generation sequence and RNG
+ * use are the owning form's, unchanged. */
+int gen_dataset_generate_into(gen_dataset *ds, int task, int split,
+                              size_t n, int T, uint64_t seed,
+                              gen_example *ex, int32_t *storage) {
     /* chain tables from a fixed generator seed */
     static int32_t next1[GEN_V], next2[GEN_V];
     static int ready = 0;
-    dataset_chain_init(next1, next2, &ready);
-    GEN_ASSERT(ready == 1);
-    ds->ex = (gen_example *)calloc(n, sizeof(gen_example));
     /* T2 needs three arrays per example; others one */
     size_t arrays = (task == GEN_TASK_T2) ? 3 : 1;
-    ds->storage = (int32_t *)calloc(n * arrays * (size_t)T,
-                                    sizeof(int32_t));
-    if (!ds->ex || !ds->storage) {
-        free(ds->ex);
-        free(ds->storage);
-        ds->ex = NULL;
-        ds->storage = NULL;
+    (void)split;
+    if (!ds || !ex || !storage || T < 4 || T > GEN_TMAX || n == 0)
         return -1;
-    }
+    dataset_chain_init(next1, next2, &ready);
+    GEN_ASSERT(ready == 1);
+    ds->ex = ex;
+    ds->storage = storage;
     ds->n = n;
     ds->T = T;
     GEN_ASSERT(ds->ex != NULL && ds->storage != NULL);
@@ -158,12 +162,47 @@ int gen_dataset_generate(gen_dataset *ds, int task, int split,
     for (size_t i = 0; i < n; i++) {
         if (dataset_gen_one(ds, task, i, arrays, &rng, next1, next2)
             != 0) {
-            free(ds->ex);
-            free(ds->storage);
             ds->ex = NULL;
             ds->storage = NULL;
             return -1;
         }
+    }
+    return 0;
+}
+
+/* Owning convenience form of gen_dataset_generate_into: both
+ * buffers are allocated in this function's leading declaration
+ * block (their sizes depend only on n, task, and T), released on
+ * every failure path, and owned by ds on success, released with
+ * gen_dataset_free. An invalid argument returns -1 with ds
+ * untouched; an allocation failure returns -1 with ds->ex and
+ * ds->storage NULL, as before. */
+int gen_dataset_generate(gen_dataset *ds, int task, int split,
+                         size_t n, int T, uint64_t seed) {
+    size_t arrays = (task == GEN_TASK_T2) ? 3 : 1;
+    gen_example *ex = (gen_example *)calloc(n, sizeof(gen_example));
+    int32_t *storage = (int32_t *)calloc(n * arrays * (size_t)T,
+                                         sizeof(int32_t));
+    (void)split;
+    if (!ds || T < 4 || T > GEN_TMAX || n == 0) {
+        free(ex);
+        free(storage);
+        return -1;
+    }
+    if (!ex || !storage) {
+        free(ex);
+        free(storage);
+        ds->ex = NULL;
+        ds->storage = NULL;
+        return -1;
+    }
+    if (gen_dataset_generate_into(ds, task, split, n, T, seed, ex,
+                                  storage) != 0) {
+        free(ex);
+        free(storage);
+        ds->ex = NULL;
+        ds->storage = NULL;
+        return -1;
     }
     return 0;
 }
@@ -177,10 +216,16 @@ void gen_dataset_free(gen_dataset *ds) {
     ds->n = 0;
 }
 
-void gen_dataset_eval(const gen_model *m, const gen_config *cfg,
-                      const gen_dataset *ds, float *loss_out,
-                      float *acc_out) {
-    gen_trace *tr = gen_trace_create();
+/* Caller owned trace form of gen_dataset_eval: the forward trace
+ * is the caller's, allocated once at its own declaration scope
+ * through gen_trace_create, reused across calls, and neither
+ * created nor released here. gen_trace_forward re-zeroes the
+ * trace on entry, so a reused trace is indistinguishable from a
+ * fresh one. The loss accumulation order is the owning form's,
+ * unchanged. */
+void gen_dataset_eval_into(const gen_model *m, const gen_config *cfg,
+                           const gen_dataset *ds, float *loss_out,
+                           float *acc_out, gen_trace *tr) {
     double loss = 0.0;
     size_t correct = 0;
     GEN_ASSERT(m != NULL && cfg != NULL && ds != NULL);
@@ -194,9 +239,19 @@ void gen_dataset_eval(const gen_model *m, const gen_config *cfg,
             if (tr->logits[v] > tr->logits[am]) am = v;
         if (am == ds->ex[i].target) correct++;
     }
-    gen_trace_free(tr);
     if (loss_out) *loss_out = (float)(loss / (double)ds->n);
     if (acc_out) *acc_out = (float)correct / (float)ds->n;
+}
+
+/* Owning convenience form of gen_dataset_eval_into: it creates
+ * and frees a trace per call and is therefore not for use inside
+ * loops. */
+void gen_dataset_eval(const gen_model *m, const gen_config *cfg,
+                      const gen_dataset *ds, float *loss_out,
+                      float *acc_out) {
+    gen_trace *tr = gen_trace_create();
+    gen_dataset_eval_into(m, cfg, ds, loss_out, acc_out, tr);
+    gen_trace_free(tr);
 }
 
 void gen_dataset_eval_e(const gen_model_e *m, const gen_dataset *ds,
