@@ -1,5 +1,6 @@
 /* main.c - Genesis Doom trainer/viewer: headless on Linux, live Win32 window on Windows.
- * Flags: --wad PATH --skill 1..5 (default 1) --episodes N (0 = continuous)
+ * Flags: --wad PATH --skill 1..5 (default 1) --episodes N (0 = continuous,
+ *        still bounded by GD_HEADLESS_TIC_CEILING in run_headless)
  *        --scale 1|2 --headless --save-dir DIR --threads N --tics-per-action N
  *        --max-tics N (per episode cap) --fast (no real-time pacing)
  *        --preview FILE.png (write one composite frame and exit) --preview-at N */
@@ -16,6 +17,15 @@
 #else
 #include <unistd.h>
 #endif
+
+/* Rule 2 tic ceiling for run_headless (Gate 5, closing the DQ3
+ * continuous mode hole): with --episodes 0 done_all never sets, so
+ * this counter is what provably terminates the headless loop. The
+ * value sits far above any configured run of record: the defaults
+ * are 10 episodes at a 2100 tic per episode cap (21,000 tics) and
+ * the battery runs 3 episodes (6,300 tics), so no run of record
+ * comes near it and no battery value moves. */
+#define GD_HEADLESS_TIC_CEILING 100000000L
 
 typedef struct {
     const char *wad, *save_dir, *preview;
@@ -74,17 +84,20 @@ static int chunk(FILE *f, const char *t, const uint8_t *d, uint32_t n)
 }
 static int write_png(const char *path, const uint32_t *fb, int w, int h)
 {
+    size_t rb = (size_t)w * 3 + 1, rl = rb * (size_t)h;
+    size_t nb = (rl + 65534u) / 65535u, zl = 2 + rl + nb * 5 + 4, zp = 0, rp = 0;
+    uint8_t *raw = (uint8_t *)malloc(rl);
+    uint8_t *z = (uint8_t *)malloc(zl);
+    FILE *f = NULL;
     GEN_ASSERT(path != NULL && fb != NULL);
     GEN_ASSERT(w > 0 && h > 0);
-    FILE *f = fopen(path, "wb");
-    if (!f) return -1;
+    if (!raw || !z) { free(raw); free(z); return -1; }
+    f = fopen(path, "wb");
+    if (!f) { free(raw); free(z); return -1; }
     static const uint8_t sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
     int ok = fwrite(sig, 1, 8, f) == 8;
     uint8_t ih[13] = {0}; be32(ih, (uint32_t)w); be32(ih + 4, (uint32_t)h); ih[8] = 8; ih[9] = 2;
     if (ok) ok = chunk(f, "IHDR", ih, 13) == 0;
-    size_t rb = (size_t)w * 3 + 1, rl = rb * (size_t)h;
-    uint8_t *raw = malloc(rl);
-    if (!raw) { fclose(f); return -1; }
     for (int y = 0; y < h; y++) {
         raw[(size_t)y * rb] = 0;
         for (int x = 0; x < w; x++) {
@@ -95,9 +108,6 @@ static int write_png(const char *path, const uint32_t *fb, int w, int h)
     }
     uint32_t s1 = 1, s2 = 0;
     for (size_t i = 0; i < rl; i++) { s1 = (s1 + raw[i]) % 65521u; s2 = (s2 + s1) % 65521u; }
-    size_t nb = (rl + 65534u) / 65535u, zl = 2 + rl + nb * 5 + 4, zp = 0, rp = 0;
-    uint8_t *z = malloc(zl);
-    if (!z) { free(raw); fclose(f); return -1; }
     z[zp++] = 0x78; z[zp++] = 0x01;
     while (rp < rl) {
         GEN_ASSERT(rp <= rl && zp <= zl);
@@ -309,24 +319,32 @@ static void summary(gd_sim *S)
     printf("weights digest: %s\n", S->st.weights_digest);
 }
 
+static int run_preview(gd_sim *S, int scale)
+{
+    int cw = GD_VIEW_W * scale + GD_PANEL_W;
+    int ch = GD_VIEW_H * scale;
+    uint32_t *px = (uint32_t *)calloc((size_t)cw * ch, 4);
+    GEN_ASSERT(S != NULL);
+    GEN_ASSERT(cw > 0 && ch > 0);
+    if (!px) { summary(S); return 1; }
+    for (int guard = 0; guard < 200000 && S->total_tics < S->a.preview_at && !S->done_all; guard++) sim_tic(S);
+    gd_canvas_t c;
+    c.w = cw; c.h = ch; c.px = px;
+    compose(S, &c, scale);
+    int rc = write_png(S->a.preview, c.px, c.w, c.h);
+    printf("preview written: %s (%dx%d)\n", S->a.preview, c.w, c.h);
+    free(px);
+    summary(S);
+    return rc == 0 ? 0 : 1;
+}
+
 static int run_headless(gd_sim *S)
 {
     GEN_ASSERT(S != NULL);
-    if (S->a.preview) {
-        int scale = S->a.scale;
-        for (int guard = 0; guard < 200000 && S->total_tics < S->a.preview_at && !S->done_all; guard++) sim_tic(S);
-        gd_canvas_t c;
-        c.w = GD_VIEW_W * scale + GD_PANEL_W; c.h = GD_VIEW_H * scale;
-        GEN_ASSERT(c.w > 0 && c.h > 0);
-        c.px = calloc((size_t)c.w * c.h, 4);
-        compose(S, &c, scale);
-        int rc = write_png(S->a.preview, c.px, c.w, c.h);
-        printf("preview written: %s (%dx%d)\n", S->a.preview, c.w, c.h);
-        free(c.px);
-        summary(S);
-        return rc == 0 ? 0 : 1;
-    }
-    while (!S->done_all) sim_tic(S);
+    if (S->a.preview) return run_preview(S, S->a.scale);
+    long tics = 0;
+    while (!S->done_all && tics < GD_HEADLESS_TIC_CEILING) { sim_tic(S); tics++; }
+    GEN_ASSERT(tics <= GD_HEADLESS_TIC_CEILING);
     summary(S);
     return 0;
 }
@@ -351,12 +369,14 @@ static void present(HWND h)
 
 static void resize_window(HWND h)
 {
+    uint32_t *fb = (uint32_t *)calloc((size_t)(GD_VIEW_W * g_scale + GD_PANEL_W) * GD_VIEW_H * g_scale, 4);
     GEN_ASSERT(g_scale == 1 || g_scale == 2);
+    GEN_ASSERT(h != NULL);
     RECT r = {0, 0, GD_VIEW_W * g_scale + GD_PANEL_W, GD_VIEW_H * g_scale};
     AdjustWindowRect(&r, (DWORD)GetWindowLongPtr(h, GWL_STYLE), FALSE);
     SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     free(g_fb);
-    g_fb = calloc((size_t)(GD_VIEW_W * g_scale + GD_PANEL_W) * GD_VIEW_H * g_scale, 4);
+    g_fb = fb;
 }
 
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -399,21 +419,24 @@ static int run_window(gd_sim *S)
     resize_window(h);
     ShowWindow(h, SW_SHOWNOACTIVATE);
     double next = now_s();
-    for (;;) {
+    int quit = 0;
+    while (!quit) {
         MSG msg;
         while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) goto out;
+            if (msg.message == WM_QUIT) { quit = 1; break; }
             TranslateMessage(&msg); DispatchMessage(&msg);
         }
-        if (!g_paused && !S->done_all) {
-            double t = now_s();
-            if (S->a.fast) { for (int i = 0; i < 8; i++) sim_tic(S); }
-            else if (t >= next) { sim_tic(S); next += 1.0 / 35.0; if (next < t - 0.2) next = t; }
+        if (!quit) {
+            if (!g_paused && !S->done_all) {
+                double t = now_s();
+                if (S->a.fast) { for (int i = 0; i < 8; i++) sim_tic(S); }
+                else if (t >= next) { sim_tic(S); next += 1.0 / 35.0; if (next < t - 0.2) next = t; }
+            }
+            present(h);
+            sleep_ms(S->a.fast ? 1 : 5);
         }
-        present(h);
-        sleep_ms(S->a.fast ? 1 : 5);
     }
-out:
+    GEN_ASSERT(quit == 1);
     summary(S);
     return 0;
 }

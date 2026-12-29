@@ -21,10 +21,12 @@ static int g_skill = 4; /* sk_nightmare */
 
 int gd_doom_open(const char *wad_path, int skill)
 {
+    hs_doom_t *fresh = (hs_doom_t *)calloc(1, sizeof(hs_doom_t));
     hs_doom_config_t cfg;
     GEN_ASSERT(wad_path != NULL);
-    core = (hs_doom_t *)calloc(1, sizeof(hs_doom_t));
-    if (!core) return -1;
+    GEN_ASSERT(core == NULL);
+    if (!fresh) return -1;
+    core = fresh;
     memset(&cfg, 0, sizeof(cfg));
     cfg.wad_path = wad_path;
     cfg.zone_mb = 16;
