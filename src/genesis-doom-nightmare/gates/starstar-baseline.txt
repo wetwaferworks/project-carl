@@ -1,0 +1,121 @@
+# Rule 9 pointer spelling baseline (Gate 5).
+# Keyed by file path and by content: per scope file, the
+# count of lines containing the double star spelling, the
+# SHA-256 of the canonical sorted list of those lines, and
+# the canonical sorted list itself (each line stripped).
+# Regenerate only in a pass that rules on a spelling change:
+#   python3 gates/starstar_gate.py --write-baseline
+file src/doom_env.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file src/learner.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file src/learner_u16.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file src/main.c
+count 2
+sha256 48cd7860d3a4ddf86932f8c1770331287ae38aec9ee6ccecd161d351ca646fc4
+line int main(int argc, char **argv)
+line static void parse(int argc, char **argv, gd_args *a)
+end
+file src/render.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file src/genesis_doom.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file src/win_compat.h
+count 1
+sha256 e774e6340de061cb4c44c3395bf3c82b1323e434ca34fa659836905c55128678
+line static inline ssize_t gd_getline(char **line, size_t *cap, FILE *f)
+end
+file vendor/genesis/gen_audit.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_backward.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_e.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_forward.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_journal.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_learn.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_model.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_tasks.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_u16train.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_udec16.c
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/gen_internal.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_audit.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_genesis.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_journal.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_tasks.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_u16train.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file vendor/genesis/include/genesis/gen_udec16.h
+count 0
+sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+end
+file tools/gnck_convert.c
+count 1
+sha256 10e84cbd96fff54446fba7fdc9813eb98080f7decf2c895f26dd33b02dc23865
+line int main(int argc, char **argv)
+end
+file tools/gnck_eval.c
+count 1
+sha256 10e84cbd96fff54446fba7fdc9813eb98080f7decf2c895f26dd33b02dc23865
+line int main(int argc, char **argv)
+end
+file tools/u16_check.c
+count 1
+sha256 10e84cbd96fff54446fba7fdc9813eb98080f7decf2c895f26dd33b02dc23865
+line int main(int argc, char **argv)
+end
