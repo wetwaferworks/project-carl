@@ -15,6 +15,16 @@
 # The four surviving sites belong to passes the completion plan
 # sequences later (the tools pass and the harness pass); no Phase 2
 # crew owned src/win_compat.h or tools/gnck_convert.c.
+# Gate 5 closure, 2026-12-29: the third pass closed all four
+# surviving sites (the three tools/gnck_convert.c conversion mallocs
+# hoisted to declaration scope by Crew D; the src/win_compat.h
+# gd_getline growth realloc eliminated by Crew A's restructure, whose
+# read loop now performs no allocation). The site lines were removed
+# by the closing crews and by the registrar at the Gate 5 merge. This
+# file now records ZERO loop-class sites: the gate passes with
+# 0 recorded and 0 unrecorded, and any loop-body or loop-condition
+# acquiring call that appears in the tree from here fails the build
+# as unrecorded.
 # Key format: file | function | call | source text (census truncation).
 # Line numbers drift as passes edit; the key omits them on purpose.
 # The gate fails on any loop-class site NOT listed here. A listed site
@@ -22,4 +32,3 @@
 # be removed by the pass that closed it. Entries are removed only by a
 # pass that closes the site, never to silence the gate.
 #
-src/win_compat.h | h> static inline ssize_t gd_getline | realloc | if (n + 2 > *cap) { size_t nc = *cap * 2; char *p = (char *)realloc(*line, nc); if (!p) return -1; *line = p;
