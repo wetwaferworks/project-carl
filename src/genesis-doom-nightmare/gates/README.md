@@ -38,7 +38,19 @@ them. The gates check form and discipline only; they fix nothing.
    Pass R10, each recorded for its owning pass). A disposition is a
    record, not a fix and not a dismissal.
 
-5. LeakSanitizer test configuration (separate, longer):
+5. Rule 9 pointer spelling gate (added at Gate 5):
+     python3 gates/starstar_gate.py
+   Counts lines containing the double star spelling over the 27
+   scope files and compares each file against
+   gates/starstar-baseline.txt, which records, per file, the count,
+   the SHA-256 of the canonical sorted list of spelling lines, and
+   that list itself. Fails if a zero baseline file gains a spelling,
+   if any file's count rises above its recorded count, or if any
+   file's spelling content differs from the recorded list. At Gate 5
+   the baseline stands at 6 spellings, the named platform signatures
+   only, with vendor/genesis/gen_audit.c at zero.
+
+6. LeakSanitizer test configuration (separate, longer):
      bash gates/run_lsan.sh [scratch-dir]
    Builds the tree with -fsanitize=leak in a scratch copy and runs
    u16_check and a threads-10 trainer smoke under the sanitizer.
@@ -50,4 +62,7 @@ are campaign records. A pass removes a remainder line or retires a
 disposition only by closing the underlying site, and says so in its
 report. Adding a line to either file to silence a gate is falsifying
 the record; new sites and new findings are closed, ruled on, or
-reported, in that order of preference.
+reported, in that order of preference. The same rule governs
+gates/starstar-baseline.txt: it is regenerated only in a pass that
+rules on a spelling change, and that change is stated in the pass's
+report.

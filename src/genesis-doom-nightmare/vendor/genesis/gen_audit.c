@@ -1756,17 +1756,17 @@ typedef struct audit_stats {
  * with their roles, the audit set must be active, and both
  * datasets must hash to their registered content hashes. When
  * the audit set is unusable and no hold stands, the fail-closed
- * hold is appended here (S7.2). Returns 0 when the audit may
- * run, with *A_out holding the acceptance entry. */
-static int audit_admit(gen_registry *r, const gen_audit_policy *ap,
-                       const gen_dataset *accept_ds,
-                       const gen_dataset *audit_ds, const char *pver,
-                       ds_entry **A_out) {
+ * hold is appended here (S7.2). Returns the acceptance entry
+ * when the audit may run, NULL on refusal. */
+static ds_entry *audit_admit(gen_registry *r,
+                             const gen_audit_policy *ap,
+                             const gen_dataset *accept_ds,
+                             const gen_dataset *audit_ds,
+                             const char *pver) {
     GEN_ASSERT(r != NULL);
     GEN_ASSERT(ap != NULL);
     GEN_ASSERT(accept_ds != NULL);
     GEN_ASSERT(audit_ds != NULL);
-    GEN_ASSERT(A_out != NULL);
     ds_entry *A = find_ds(r, ap->accept_id);
     ds_entry *U = find_ds(r, ap->audit_id);
     int u_ok = U && U->info.role == GEN_DS_AUDIT
@@ -1778,16 +1778,15 @@ static int audit_admit(gen_registry *r, const gen_audit_policy *ap,
                         "audit due with no valid audit set; "
                         "fail-closed (S7.2)",
                         pver);
-        return -1;
+        return NULL;
     }
     char h[65];
     gen_dataset_content_hash(accept_ds, h);
-    if (strcmp(h, A->info.content_hash) != 0) return -1;
+    if (strcmp(h, A->info.content_hash) != 0) return NULL;
     gen_dataset_content_hash(audit_ds, h);
-    if (strcmp(h, U->info.content_hash) != 0) return -1;
-    *A_out = A;
-    GEN_ASSERT(*A_out != NULL);
-    return 0;
+    if (strcmp(h, U->info.content_hash) != 0) return NULL;
+    GEN_ASSERT(A != NULL);
+    return A;
 }
 
 /* Statistics stage: evaluate both models on all three datasets
@@ -1926,9 +1925,8 @@ int gen_audit_run(gen_registry *r, const gen_audit_policy *ap,
     const char *pver = ap->policy_version ? ap->policy_version
                                          : GEN_AUDIT_POLICY_VERSION;
     GEN_ASSERT(pver != NULL);
-    ds_entry *A = NULL;
-    if (audit_admit(r, ap, accept_ds, audit_ds, pver, &A) != 0)
-        return -1;
+    ds_entry *A = audit_admit(r, ap, accept_ds, audit_ds, pver);
+    if (!A) return -1;
     GEN_ASSERT(A != NULL);
     audit_stats st;
     if (audit_stats_compute(r, ap, theta_base, theta_now, cfg,
