@@ -6,9 +6,12 @@
  * the body with the shim's -1 error return, bounds it in form as
  * well. The value matches the tree's largest line bound
  * (GEN_AUDIT_LINE_MAX, 16 MiB); a longer line fails the read
- * instead of growing the buffer without limit. The growth realloc
- * inside the loop is a Rule 3 site owned by the harness pass
- * (R3-e); it is recorded here, not changed by the Rule 2 pass.
+ * instead of growing the buffer without limit. Gate 5 closed the
+ * Rule 3 remainder here: gd_getline raises the caller's buffer to
+ * full GD_GETLINE_MAX capacity in its leading declaration block
+ * (the function's one acquiring call), and the read loop itself
+ * allocates nothing, so the recorded in-loop growth realloc site
+ * is gone.
  * The define sits at the head of the file, ahead of the _WIN32
  * guard, so the text the allocation census's signature heuristic
  * scans above gd_getline is byte-identical to the received tree
@@ -20,11 +23,14 @@
 #include <sys/types.h>
 static inline ssize_t gd_getline(char **line, size_t *cap, FILE *f)
 {
+    char *buf = (*line != NULL && *cap > GD_GETLINE_MAX)
+                    ? *line
+                    : (char *)malloc(GD_GETLINE_MAX + 2);
     size_t n = 0; int c;
-    if (!*line || !*cap) { *cap = 128; *line = (char *)malloc(*cap); if (!*line) return -1; }
+    if (buf == NULL) return -1;
+    if (buf != *line) { free(*line); *line = buf; *cap = GD_GETLINE_MAX + 2; }
     while ((c = fgetc(f)) != EOF) {
         if (n >= GD_GETLINE_MAX) return -1;
-        if (n + 2 > *cap) { size_t nc = *cap * 2; char *p = (char *)realloc(*line, nc); if (!p) return -1; *line = p; *cap = nc; }
         (*line)[n++] = (char)c;
         if (c == '\n') break;
     }
