@@ -19,6 +19,8 @@ struct gen_u16state {
 	uint8_t *codes[GEN_FAM_COUNT];	/* ngr * GROUP uint16 codes, LE */
 	float *scales[GEN_FAM_COUNT];	/* ngr fp32 group scales */
 	int ngroups[GEN_FAM_COUNT];
+	uint8_t *codes_block;	/* one backing block, carved into codes[] */
+	float *scales_block;	/* one backing block, carved into scales[] */
 };
 
 static int u16_clamp_h(long h)
@@ -32,12 +34,16 @@ static int u16_clamp_h(long h)
 
 static void u16_put(uint8_t *gp, int k, unsigned c)
 {
+	GEN_ASSERT(gp != NULL && k >= 0 && k < GEN_UDEC16_GROUP);
+	GEN_ASSERT(c <= 2u * (unsigned)GEN_UDEC16_HMAX);
 	gp[2 * k] = (uint8_t)(c & 0xffu);
 	gp[2 * k + 1] = (uint8_t)(c >> 8);
 }
 
 static unsigned u16_get(const uint8_t *gp, int k)
 {
+	GEN_ASSERT(gp != NULL);
+	GEN_ASSERT(k >= 0 && k < GEN_UDEC16_GROUP);
 	return (unsigned)gp[2 * k] | ((unsigned)gp[2 * k + 1] << 8);
 }
 
@@ -55,27 +61,69 @@ static long u16_stoch_round(float y, uint64_t seed, uint64_t identity)
 	long double a = fabsl((long double)y);
 	long double fl = floorl(a);
 	double f = (double)(a - fl);
+	GEN_ASSERT(f >= 0.0 && f < 1.0);
 	uint32_t w = (uint32_t)(u16_draw64(seed, identity) >> 32);
 	long mag = (long)fl;
 	if((long double)w < (long double)f * 4294967296.0L) mag++;
+	GEN_ASSERT(mag >= 0);
 	return y < 0.f ? -mag : mag;
+}
+
+/* The per-family group counts and the two backing-block sizes,
+ * computed once so gen_u16state_create can acquire both blocks in
+ * its declaration block (the gen_bwd_ws_create shape): the wiring
+ * loop that carves the blocks allocates nothing. */
+struct u16_group_plan {
+	int ngroups[GEN_FAM_COUNT];
+	size_t codes_total;
+	size_t scales_total;
+};
+
+static struct u16_group_plan u16_make_plan(void)
+{
+	struct u16_group_plan p;
+	p.codes_total = 0;
+	p.scales_total = 0;
+	for(int f = 0; f < GEN_FAM_COUNT; f++)
+	{
+		int ng = gen_udec16_groups((int)gen_model_family_count(f));
+		GEN_ASSERT(ng > 0);
+		p.ngroups[f] = ng;
+		p.codes_total += (size_t)ng * GEN_UDEC16_GROUP * 2;
+		p.scales_total += (size_t)ng * sizeof(float);
+	}
+	GEN_ASSERT(p.codes_total > 0 && p.scales_total > 0);
+	return p;
 }
 
 gen_u16state *gen_u16state_create(void)
 {
 	gen_u16state *s = (gen_u16state *)calloc(1, sizeof(*s));
+	struct u16_group_plan plan = u16_make_plan();
+	uint8_t *codes_block = s
+		? (uint8_t *)malloc(plan.codes_total) : NULL;
+	float *scales_block = s
+		? (float *)malloc(plan.scales_total) : NULL;
 	if(!s) return NULL;
+	if(!codes_block || !scales_block)
+	{
+		free(codes_block);
+		free(scales_block);
+		free(s);
+		return NULL;
+	}
+	s->codes_block = codes_block;
+	s->scales_block = scales_block;
+	size_t coff = 0;
+	size_t soff = 0;
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
 	{
-		int ng = gen_udec16_groups((int)gen_model_family_count(f));
+		int ng = plan.ngroups[f];
 		s->ngroups[f] = ng;
-		s->codes[f] = (uint8_t *)malloc((size_t)ng * GEN_UDEC16_GROUP * 2);
-		s->scales[f] = (float *)malloc((size_t)ng * sizeof(float));
-		if(!s->codes[f] || !s->scales[f])
-		{
-			gen_u16state_free(s);
-			return NULL;
-		}
+		s->codes[f] = codes_block + coff;
+		s->scales[f] = scales_block + soff;
+		coff += (size_t)ng * GEN_UDEC16_GROUP * 2;
+		soff += (size_t)ng;
 		for(int g = 0; g < ng; g++)
 		{
 			s->scales[f][g] = 1.f;
@@ -84,40 +132,49 @@ gen_u16state *gen_u16state_create(void)
 					k, GEN_UDEC16_HMAX);
 		}
 	}
+	GEN_ASSERT(s->codes_block != NULL && s->scales_block != NULL);
+	GEN_ASSERT(coff == plan.codes_total && soff * sizeof(float) == plan.scales_total);
 	return s;
 }
 
 void gen_u16state_free(gen_u16state *s)
 {
 	if(!s) return;
-	for(int f = 0; f < GEN_FAM_COUNT; f++)
-	{
-		free(s->codes[f]);
-		free(s->scales[f]);
-	}
+	free(s->codes_block);
+	free(s->scales_block);
 	free(s);
 }
 
 void gen_u16state_init_from_model(gen_u16state *s, const gen_model *m)
 {
+	GEN_ASSERT(s != NULL && m != NULL);
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
+	{
+		GEN_ASSERT(s->codes[f] != NULL && s->scales[f] != NULL);
 		gen_udec16_quant_row(gen_model_params_const(m, f),
 				     (int)gen_model_family_count(f),
 				     s->codes[f], s->scales[f]);
+	}
 }
 
 void gen_u16state_decode(const gen_u16state *s, gen_model *m)
 {
+	GEN_ASSERT(s != NULL && m != NULL);
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
+	{
+		GEN_ASSERT(s->codes[f] != NULL && s->scales[f] != NULL);
 		gen_udec16_decode_row(s->codes[f], s->scales[f],
 				      (int)gen_model_family_count(f),
 				      gen_model_params(m, f));
+	}
 }
 
 void gen_u16state_copy(gen_u16state *dst, const gen_u16state *src)
 {
+	GEN_ASSERT(dst != NULL && src != NULL);
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
 	{
+		GEN_ASSERT(dst->ngroups[f] == src->ngroups[f]);
 		memcpy(dst->codes[f], src->codes[f],
 		       (size_t)src->ngroups[f] * GEN_UDEC16_GROUP * 2);
 		memcpy(dst->scales[f], src->scales[f],
@@ -135,6 +192,7 @@ float gen_u16state_scale(const gen_u16state *s, int family, int g)
 {
 	if(!s || family < 0 || family >= GEN_FAM_COUNT) return 0.f;
 	if(g < 0 || g >= s->ngroups[family]) return 0.f;
+	GEN_ASSERT(s->scales[family] != NULL);
 	return s->scales[family][g];
 }
 
@@ -142,6 +200,7 @@ int gen_u16state_count(const gen_u16state *s, int family, size_t k)
 {
 	if(!s || family < 0 || family >= GEN_FAM_COUNT) return 0;
 	if(k >= gen_model_family_count(family)) return 0;
+	GEN_ASSERT(s->codes[family] != NULL);
 	const uint8_t *gp = s->codes[family]
 		+ (k / GEN_UDEC16_GROUP) * (GEN_UDEC16_GROUP * 2);
 	return (int)u16_get(gp, (int)(k % GEN_UDEC16_GROUP)) - GEN_UDEC16_HMAX;
@@ -154,15 +213,18 @@ uint64_t gen_u16state_bytes(const gen_u16state *s)
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
 		total += (uint64_t)s->ngroups[f]
 			* (GEN_UDEC16_GROUP * 2 + sizeof(float));
+	GEN_ASSERT(total > 0);
 	return total;
 }
 
 void gen_u16state_digest(const gen_u16state *s, char out[65])
 {
+	GEN_ASSERT(s != NULL && out != NULL);
 	mj_sha256_ctx c;
 	mj_sha256_init(&c);
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
 	{
+		GEN_ASSERT(s->codes[f] != NULL && s->scales[f] != NULL);
 		mj_sha256_update(&c, s->scales[f],
 				 (size_t)s->ngroups[f] * sizeof(float));
 		mj_sha256_update(&c, s->codes[f],
@@ -177,6 +239,7 @@ void gen_u16state_digest(const gen_u16state *s, char out[65])
 		out[2 * i + 1] = hexd[dig[i] & 15];
 	}
 	out[64] = '\0';
+	GEN_ASSERT(strlen(out) == 64);
 }
 
 void gen_u16state_apply_update(const gen_u16state *start,
@@ -188,6 +251,8 @@ void gen_u16state_apply_update(const gen_u16state *start,
 	memset(&d, 0, sizeof d);
 	gen_u16state_copy(cand_state, start);
 	uint64_t identity_base = 0;
+	GEN_ASSERT(start != NULL && cand != NULL && cand_state != NULL);
+	GEN_ASSERT(rule == GEN_U16_STOCH || rule == GEN_U16_RNE);
 	for(int f = 0; f < GEN_FAM_COUNT; f++)
 	{
 		size_t cnt = gen_model_family_count(f);
@@ -205,6 +270,7 @@ void gen_u16state_apply_update(const gen_u16state *start,
 			size_t lo = (size_t)g * GEN_UDEC16_GROUP;
 			size_t hi = lo + GEN_UDEC16_GROUP <= cnt
 				? lo + GEN_UDEC16_GROUP : cnt;
+			GEN_ASSERT(lo <= hi && hi <= cnt);
 			for(size_t k = lo; k < hi; k++)
 			{
 				int j = (int)(k - lo);
@@ -222,6 +288,7 @@ void gen_u16state_apply_update(const gen_u16state *start,
 						d.clamp_events++;
 				}
 				int next = u16_clamp_h(rounded);
+				GEN_ASSERT(next >= -GEN_UDEC16_HMAX && next <= GEN_UDEC16_HMAX);
 				if(next == GEN_UDEC16_HMAX
 				   || next == -GEN_UDEC16_HMAX)
 					d.sat_candidate++;
@@ -231,41 +298,46 @@ void gen_u16state_apply_update(const gen_u16state *start,
 		}
 		identity_base += cnt;
 	}
+	GEN_ASSERT(identity_base == (uint64_t)gen_model_total_count());
 	if(diag) *diag = d;
 }
 
 int gen_u16state_save(const gen_u16state *s, const void *extra,
 		      size_t extra_len, const char *path)
 {
+	GEN_ASSERT(s != NULL && path != NULL);
+	GEN_ASSERT(extra != NULL || extra_len == 0);
 	FILE *f = fopen(path, "wb");
 	if(!f) return -1;
 	int rc = -1;
 	uint32_t ver = 2u;
 	uint64_t elen = (uint64_t)extra_len;
-	if(fwrite("GNCK2", 1, 5, f) != 5) goto done;
-	if(fwrite(&ver, sizeof ver, 1, f) != 1) goto done;
-	for(int fam = 0; fam < GEN_FAM_COUNT; fam++)
+	int ok = fwrite("GNCK2", 1, 5, f) == 5
+		&& fwrite(&ver, sizeof ver, 1, f) == 1;
+	for(int fam = 0; ok && fam < GEN_FAM_COUNT; fam++)
 	{
 		uint64_t cnt = (uint64_t)gen_model_family_count(fam);
 		uint64_t ngr = (uint64_t)s->ngroups[fam];
-		int ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
+		GEN_ASSERT(ngr == (uint64_t)gen_udec16_groups((int)cnt));
+		ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
 			&& fwrite(&ngr, sizeof ngr, 1, f) == 1
 			&& fwrite(s->scales[fam], sizeof(float), (size_t)ngr, f)
 				== (size_t)ngr
 			&& fwrite(s->codes[fam], 1,
 				  (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
 				== (size_t)ngr * GEN_UDEC16_GROUP * 2;
-		if(!ok) goto done;
 	}
-	if(fwrite(&elen, sizeof elen, 1, f) != 1) goto done;
-	if(elen > 0 && fwrite(extra, 1, (size_t)elen, f) != (size_t)elen)
-		goto done;
+	if(ok)
+		ok = fwrite(&elen, sizeof elen, 1, f) == 1
+			&& (elen == 0
+			    || fwrite(extra, 1, (size_t)elen, f)
+				== (size_t)elen);
+	if(ok)
 	{
 		int cres = fclose(f);
 		f = NULL;
 		if(cres == 0) rc = 0;
 	}
-done:
 	if(f) fclose(f);
 	return rc;
 }

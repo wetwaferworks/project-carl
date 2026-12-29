@@ -1,0 +1,44 @@
+# Dispositions for the gcc -fanalyzer gate (gates/analyzer_gate.py).
+# One line per finding: file | -Wanalyzer-class | symbol | disposition.
+# A disposition records the finding for its owning pass under the
+# completion plan. It is not a fix, not a waiver of the underlying
+# rule, and not a claim the finding is wrong, except where the
+# disposition itself says false positive and gives the hand proof.
+# Raw run of record: Pass R10, 2026-12-28, on the unmodified Pass 4
+# tree: 8 findings at 6 sites (the two fclose sites are each reported
+# by two checkers). Full text in R10-GATES-REPORT.md.
+# Combination record, 2026-12-28: at the Phase 2 combination the
+# analyzer gate was re-run on the combined Phase 2 tree and reports
+# 4 findings, 4 dispositioned, 0 undispositioned, 0 stale. The four
+# surviving findings are the fclose false positives below. The four
+# former TRUE possible-null-dereference findings in the learner
+# files (src/learner.c grads[i] and grads[f]; src/learner_u16.c
+# grads[i] and grads[f], all from the unchecked per-dream calloc at
+# learner.c:392 and learner_u16.c:474 in Pass 4 numbering) are
+# CLOSED: Pass R3-a removed the unchecked allocation itself
+# (run_dream's gradient accumulators are now learner-owned storage
+# carved at gd_learner_create), the findings no longer fire, and
+# their disposition lines were retired by R3-a as the closing pass.
+# The closure is recorded here so the record says where they went;
+# they are not re-listed as dispositions because the gate treats a
+# disposition whose finding no longer fires as stale.
+#
+# R7 record, 2026-12-28: the four fclose dispositions that stood
+# here since Pass R10 are RETIRED by Pass R7, the pass that
+# restructured the underlying sites. The R10 hand proof was correct
+# for the two paths it enumerated (success, and fprintf failure
+# short-circuiting the first close), but it did not enumerate the
+# third path: fprintf succeeds and fclose fails, the compound
+# condition is false, f is never set NULL, and the guarded second
+# fclose runs on an already-closed stream. Pass R7's write-failure
+# driver proved that path against /dev/full: glibc aborted with a
+# double-free report inside the second fclose, in both
+# gen_journal_append and greg_append. Both append paths now
+# capture the close exactly once (int wok / int cres), the four
+# findings no longer fire, and their disposition lines are retired
+# here in the combination pass's manner, with the correction to
+# the R10 proof recorded rather than silently dropped. The R10
+# report's Section 4.2 statement stands for the paths it proved;
+# its "no execution path closes the stream twice" sentence does
+# not survive the close-failure path.
+

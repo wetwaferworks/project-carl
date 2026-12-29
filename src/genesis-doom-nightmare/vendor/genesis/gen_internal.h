@@ -78,6 +78,44 @@ typedef struct gen_trace {
 
 gen_trace *gen_trace_create(void);
 void gen_trace_free(gen_trace *tr);
+
+/* ---- backward workspace: the backward pass's scratch, plus the
+ * batch gradient storage (Pass 4). The layout lives here, beside
+ * the trace's, so a caller doing slot arithmetic on a workspace
+ * pool (pool + t) sees the complete type; the public header
+ * (gen_genesis.h) keeps the type opaque. acc[] and one[] are
+ * carved out of the two backing blocks by gen_backward.c's
+ * wiring; a pooled workspace's fields point at its slices of the
+ * pool's shared blocks. ---- */
+typedef struct gen_bwd_ws {
+    gen_trace *tr;
+    float *dh;   /* [cycles][2][NB][TMAX*DS] block-output gradients */
+    float *dctx; /* [cycles][2][NB][DS] context gradients */
+    float *dW;   /* dW_{t+1} entering the current merge, then dW_t */
+    float *dWp;  /* dW_t under construction */
+    float *acc[GEN_FAM_COUNT]; /* batch gradient accumulator */
+    float *one[GEN_FAM_COUNT]; /* per-example gradients */
+    float *acc_block;          /* backing store for acc[] */
+    float *one_block;          /* backing store for one[] */
+} gen_bwd_ws;
+
+/* ---- learn workspace: the learn transaction's scratch, plus
+ * its gradient storage and candidate model (Pass R3-b). The
+ * layout lives here, beside the backward workspace's, so a
+ * caller holding a workspace sees the complete type; the public
+ * header (gen_genesis.h) keeps the type opaque. grads[] and
+ * one[] are carved out of the two backing blocks by
+ * gen_learn.c's wiring. ---- */
+typedef struct gen_learn_ws {
+    gen_trace *trace;  /* batch-loss and FD-probe forward trace */
+    gen_bwd_ws *bwd;   /* backward workspace (gen_batch_grad_into) */
+    float *grads[GEN_FAM_COUNT]; /* S6 batch gradient arrays */
+    float *one[GEN_FAM_COUNT];   /* S7 probe subset gradient arrays */
+    float *grads_block;          /* backing store for grads[] */
+    float *one_block;            /* backing store for one[] */
+    gen_model *cand; /* S8 candidate model, reused per transaction */
+} gen_learn_ws;
+
 /* The shared forward, recording the trace. Returns cross-entropy. */
 float gen_trace_forward(const gen_model *m, const gen_config *cfg,
                         const gen_example *ex, gen_trace *tr);

@@ -12,89 +12,184 @@
 #include <string.h>
 
 gen_trace *gen_trace_create(void) {
-    return (gen_trace *)calloc(1, sizeof(gen_trace));
+    /* The trace allocator primitive (Allocation Discipline): the
+     * allocation sits in this function's declaration, and ownership
+     * transfers visibly to the caller, whose own declaration point
+     * is where the trace's lifetime is scoped. */
+    gen_trace *tr = (gen_trace *)calloc(1, sizeof(gen_trace));
+    return tr;
 }
 
 void gen_trace_free(gen_trace *tr) { free(tr); }
 
-static float sigmoidf_(float x) { return 1.0f / (1.0f + expf(-x)); }
+/* Caller-owned trace pool (Power of Ten Pass 3, design P1): one
+ * calloc at this primitive's own declaration buys n traces in a
+ * single allocation; ownership of the whole pool transfers visibly
+ * to the caller through the return value, and the caller releases
+ * it with gen_trace_pool_free at its own scope exit. Slot t of the
+ * pool is pool + t. A dispatch that evaluates examples on several
+ * worker slots gives each slot its own trace from one pool, so no
+ * loop and no per-example call allocates trace storage. */
+gen_trace *gen_trace_pool_create(int n) {
+    gen_trace *pool = (gen_trace *)calloc((size_t)n, sizeof(gen_trace));
+    GEN_ASSERT(n >= 1);
+    return pool;
+}
+
+void gen_trace_pool_free(gen_trace *pool) { free(pool); }
+
+static float sigmoidf_(float x) {
+    float r = 1.0f / (1.0f + expf(-x));
+    GEN_ASSERT(r > 0.0f && r < 1.0f);
+    return r;
+}
 
 /* One hemisphere's cycle: blocks ascending, context injected at each
- * block input (cycle >= 1), outputs and pooled states recorded. */
+ * block input (cycle >= 1), outputs and pooled states recorded.
+ * Decomposed (Pass R4-d) into its separable stages: embedding, block
+ * input, block activation, block output, block pooling, and the
+ * writer stage. Every stage runs in the original order with the
+ * original accumulation order. */
+static void hemi_embed(const float *fam, int side, const int32_t *x,
+                       int T, gen_trace *tr) {
+    GEN_ASSERT(fam != NULL);
+    GEN_ASSERT(x != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    for (int s = 0; s < T; s++) GEN_ASSERT(x[s] >= 0 && x[s] < GEN_V);
+    const int d = GEN_DS;
+    const float *E = GEN_HEMI_E(fam);
+    const float *PE = GEN_HEMI_PE(fam);
+    for (int s = 0; s < T; s++)
+        for (int i = 0; i < d; i++)
+            tr->emb[side][s * d + i] =
+                E[x[s] * d + i] + PE[s * d + i];
+}
+
+static void hemi_block_input(const float *hprev, const float *ctxv,
+                             int t, const gen_trace *tr, int T,
+                             float *hin) {
+    GEN_ASSERT(hprev != NULL);
+    GEN_ASSERT(ctxv != NULL);
+    GEN_ASSERT(hin != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    const int d = GEN_DS;
+    for (int s = 0; s < T; s++) {
+        for (int i = 0; i < d; i++) {
+            float hv = hprev[s * d + i];
+            if (t >= 1 && tr->comm) hv += ctxv[i];
+            hin[s * d + i] = hv;
+        }
+    }
+}
+
+static void hemi_block_act(const float *blk, const float *hin, int T,
+                           float *act) {
+    GEN_ASSERT(blk != NULL);
+    GEN_ASSERT(hin != NULL);
+    GEN_ASSERT(act != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    const int d = GEN_DS;
+    const float *W1 = GEN_BLK_W1(blk);
+    const float *b1 = GEN_BLK_B1(blk);
+    for (int s = 0; s < T; s++) {
+        for (int j = 0; j < d; j++) {
+            float acc = b1[j];
+            for (int i = 0; i < d; i++)
+                acc += W1[j * d + i] * hin[s * d + i];
+            act[s * d + j] = tanhf(acc);
+        }
+    }
+}
+
+static void hemi_block_out(const float *blk, const float *hin,
+                           const float *act, int T, float *out) {
+    GEN_ASSERT(blk != NULL);
+    GEN_ASSERT(hin != NULL);
+    GEN_ASSERT(act != NULL);
+    GEN_ASSERT(out != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    const int d = GEN_DS;
+    const float *W2 = GEN_BLK_W2(blk);
+    const float *b2 = GEN_BLK_B2(blk);
+    for (int s = 0; s < T; s++) {
+        for (int j = 0; j < d; j++) {
+            float acc = hin[s * d + j] + b2[j];
+            for (int k = 0; k < d; k++)
+                acc += W2[j * d + k] * act[s * d + k];
+            out[s * d + j] = acc;
+        }
+    }
+}
+
+static void hemi_block_pool(const float *out, int T, float *hb) {
+    GEN_ASSERT(out != NULL);
+    GEN_ASSERT(hb != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    const int d = GEN_DS;
+    for (int i = 0; i < d; i++) {
+        float acc = 0.0f;
+        for (int s = 0; s < T; s++) acc += out[s * d + i];
+        hb[i] = acc / (float)T;
+    }
+}
+
+static void hemi_writers(const float *tc, int side, int b,
+                         const float *hb, int t, gen_trace *tr) {
+    GEN_ASSERT(tc != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(hb != NULL);
+    GEN_ASSERT(side == 0 || side == 1);
+    GEN_ASSERT(b >= 0 && b < GEN_NB);
+    GEN_ASSERT(t >= 0 && t < GEN_CYCLES);
+    const int d = GEN_DS;
+    const float *vcc = GEN_VCC_BLK(tc, b);
+    const float *A = (side == 0) ? GEN_VCC_AL(vcc)
+                                 : GEN_VCC_AR(vcc);
+    const float *G = (side == 0) ? GEN_VCC_GL(vcc)
+                                 : GEN_VCC_GR(vcc);
+    const float *g0 = (side == 0) ? GEN_VCC_G0L(vcc)
+                                  : GEN_VCC_G0R(vcc);
+    float *vv = tr->v[t][side][b];
+    float *gg = tr->g[t][side][b];
+    for (int k = 0; k < GEN_D; k++) {
+        float av = 0.0f, gv = g0[k];
+        for (int i = 0; i < d; i++) {
+            av += A[k * d + i] * hb[i];
+            gv += G[k * d + i] * hb[i];
+        }
+        vv[k] = av;
+        gg[k] = sigmoidf_(gv);
+    }
+}
+
 static void hemi_cycle(const float *fam, const float *tc, int side,
                        const int32_t *x, int T, int t, gen_trace *tr) {
+    GEN_ASSERT(fam != NULL);
+    GEN_ASSERT(tc != NULL);
+    GEN_ASSERT(x != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(side == 0 || side == 1);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    GEN_ASSERT(t >= 0 && t < GEN_CYCLES);
     const int d = GEN_DS;
     float hin[GEN_TMAX * GEN_DS];
     float act[GEN_TMAX * GEN_DS];
     float out[GEN_TMAX * GEN_DS];
-    const float *E = GEN_HEMI_E(fam);
-    const float *PE = GEN_HEMI_PE(fam);
     /* embedding (same in every cycle; recorded once per side) */
-    if (t == 0) {
-        for (int s = 0; s < T; s++)
-            for (int i = 0; i < d; i++)
-                tr->emb[side][s * d + i] =
-                    E[x[s] * d + i] + PE[s * d + i];
-    }
+    if (t == 0) hemi_embed(fam, side, x, T, tr);
     const float *hprev = tr->emb[side];
     for (int b = 0; b < GEN_NB; b++) {
         const float *blk = GEN_HEMI_BLK(fam, b);
-        const float *W1 = GEN_BLK_W1(blk);
-        const float *b1 = GEN_BLK_B1(blk);
-        const float *W2 = GEN_BLK_W2(blk);
-        const float *b2 = GEN_BLK_B2(blk);
         const float *ctxv = tr->ctx[t][side][b];
-        for (int s = 0; s < T; s++) {
-            for (int i = 0; i < d; i++) {
-                float hv = hprev[s * d + i];
-                if (t >= 1 && tr->comm) hv += ctxv[i];
-                hin[s * d + i] = hv;
-            }
-        }
-        for (int s = 0; s < T; s++) {
-            for (int j = 0; j < d; j++) {
-                float acc = b1[j];
-                for (int i = 0; i < d; i++)
-                    acc += W1[j * d + i] * hin[s * d + i];
-                act[s * d + j] = tanhf(acc);
-            }
-        }
-        for (int s = 0; s < T; s++) {
-            for (int j = 0; j < d; j++) {
-                float acc = hin[s * d + j] + b2[j];
-                for (int k = 0; k < d; k++)
-                    acc += W2[j * d + k] * act[s * d + k];
-                out[s * d + j] = acc;
-            }
-        }
+        hemi_block_input(hprev, ctxv, t, tr, T, hin);
+        hemi_block_act(blk, hin, T, act);
+        hemi_block_out(blk, hin, act, T, out);
         memcpy(tr->h[t][side][b], out, (size_t)T * d * sizeof(float));
         /* writers consume the pooled block output */
         float *hb = tr->hbar[t][side][b];
-        for (int i = 0; i < d; i++) {
-            float acc = 0.0f;
-            for (int s = 0; s < T; s++) acc += out[s * d + i];
-            hb[i] = acc / (float)T;
-        }
-        if (tr->comm) {
-            const float *vcc = GEN_VCC_BLK(tc, b);
-            const float *A = (side == 0) ? GEN_VCC_AL(vcc)
-                                         : GEN_VCC_AR(vcc);
-            const float *G = (side == 0) ? GEN_VCC_GL(vcc)
-                                         : GEN_VCC_GR(vcc);
-            const float *g0 = (side == 0) ? GEN_VCC_G0L(vcc)
-                                          : GEN_VCC_G0R(vcc);
-            float *vv = tr->v[t][side][b];
-            float *gg = tr->g[t][side][b];
-            for (int k = 0; k < GEN_D; k++) {
-                float av = 0.0f, gv = g0[k];
-                for (int i = 0; i < d; i++) {
-                    av += A[k * d + i] * hb[i];
-                    gv += G[k * d + i] * hb[i];
-                }
-                vv[k] = av;
-                gg[k] = sigmoidf_(gv);
-            }
-        }
+        hemi_block_pool(out, T, hb);
+        if (tr->comm) hemi_writers(tc, side, b, hb, t, tr);
         hprev = tr->h[t][side][b];
     }
 }
@@ -102,6 +197,9 @@ static void hemi_cycle(const float *fam, const float *tc, int side,
 /* Merge one cycle: W_{t+1} from W_t and the staged contributions, in
  * the fixed order (w0*W + wL*AL) + wR*AR (architecture S3.3). */
 static void merge_cycle(const float *tw, const gen_trace *tr, int t) {
+    GEN_ASSERT(tw != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(t >= 0 && t < GEN_CYCLES);
     float *Wn = (float *)tr->W[t + 1];
     const float *Wt = tr->W[t];
     if (!tr->comm) {
@@ -137,6 +235,9 @@ static void merge_cycle(const float *tw, const gen_trace *tr, int t) {
 
 /* Readers: contexts for cycle t+1 from W_{t+1}. */
 static void read_cycle(const float *tc, gen_trace *tr, int t) {
+    GEN_ASSERT(tc != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(t >= 0 && t < GEN_CYCLES);
     if (!tr->comm || t + 1 >= GEN_CYCLES) return;
     const float *Wn = tr->W[t + 1];
     for (int side = 0; side < 2; side++) {
@@ -167,6 +268,7 @@ static void read_cycle(const float *tc, gen_trace *tr, int t) {
 static void metacognate(const float *tm, const float *ta,
                         const int32_t *x, int T, const float *Wfin,
                         gen_trace *tr) {
+    GEN_ASSERT(tm != NULL && ta != NULL && x != NULL && tr != NULL);
     const float *EM = GEN_MC_EM(tm);
     for (int i = 0; i < GEN_DM; i++) {
         float acc = 0.0f;
@@ -233,12 +335,25 @@ static void metacognate(const float *tm, const float *ta,
 
 float gen_trace_forward(const gen_model *m, const gen_config *cfg,
                         const gen_example *ex, gen_trace *tr) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(tr != NULL);
     return gen_trace_forward_swap(m, cfg, ex, tr, 0, NULL);
 }
 
 float gen_trace_forward_swap(const gen_model *m, const gen_config *cfg,
                              const gen_example *ex, gen_trace *tr,
                              int swap_cycle, const float *W_swap) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(ex->x != NULL);
+    GEN_ASSERT(ex->T >= 1 && ex->T <= GEN_TMAX);
+    GEN_ASSERT(ex->target >= 0 && ex->target < GEN_V);
+    GEN_ASSERT(cfg->cycles >= 0 && cfg->cycles <= GEN_CYCLES);
+    GEN_ASSERT(!W_swap || (swap_cycle >= 1 && swap_cycle <= cfg->cycles));
     const float *tL = gen_model_params_const(m, GEN_FAM_THETA_L);
     const float *tR = gen_model_params_const(m, GEN_FAM_THETA_R);
     const float *tC = gen_model_params_const(m, GEN_FAM_THETA_C);
@@ -281,10 +396,14 @@ float gen_trace_forward_swap(const gen_model *m, const gen_config *cfg,
     return (mx + logf(sum)) - tr->logits[ex->target];
 }
 
-void gen_forward(const gen_model *m, const gen_config *cfg,
-                 const gen_example *ex, gen_forward_result *out,
-                 float *W1, float *W2, float *W3) {
-    gen_trace *tr = gen_trace_create();
+void gen_forward_into(const gen_model *m, const gen_config *cfg,
+                      const gen_example *ex, gen_forward_result *out,
+                      float *W1, float *W2, float *W3, gen_trace *tr) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(out != NULL);
+    GEN_ASSERT(tr != NULL);
     float loss = gen_trace_forward(m, cfg, ex, tr);
     memcpy(out->logits, tr->logits, sizeof out->logits);
     memcpy(out->a, tr->a, sizeof out->a);
@@ -307,14 +426,33 @@ void gen_forward(const gen_model *m, const gen_config *cfg,
         memcpy(W2, tr->W[2], GEN_WSIZE * sizeof(float));
     if (W3 && cfg->cycles >= 3)
         memcpy(W3, tr->W[3], GEN_WSIZE * sizeof(float));
+}
+
+/* Owning convenience form: creates the trace at this function's
+ * declaration and frees it on its only exit path. Callers inside
+ * loops use gen_forward_into with a caller-owned trace instead. */
+void gen_forward(const gen_model *m, const gen_config *cfg,
+                 const gen_example *ex, gen_forward_result *out,
+                 float *W1, float *W2, float *W3) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(out != NULL);
+    gen_trace *tr = gen_trace_create();
+    gen_forward_into(m, cfg, ex, out, W1, W2, W3, tr);
     gen_trace_free(tr);
 }
 
-void gen_forward_swapped(const gen_model *m, const gen_config *cfg,
-                         const gen_example *ex, int swap_cycle,
-                         const float *W_swap,
-                         gen_forward_result *out) {
-    gen_trace *tr = gen_trace_create();
+void gen_forward_swapped_into(const gen_model *m,
+                              const gen_config *cfg,
+                              const gen_example *ex, int swap_cycle,
+                              const float *W_swap,
+                              gen_forward_result *out, gen_trace *tr) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(out != NULL);
+    GEN_ASSERT(tr != NULL);
     float loss = gen_trace_forward_swap(m, cfg, ex, tr, swap_cycle,
                                         W_swap);
     memcpy(out->logits, tr->logits, sizeof out->logits);
@@ -324,11 +462,32 @@ void gen_forward_swapped(const gen_model *m, const gen_config *cfg,
         mj_sha256_hex(tr->W[t], GEN_WSIZE * sizeof(float),
                       out->w_digest[t]);
     mj_sha256_hex(tr->a, sizeof tr->a, out->a_digest);
+}
+
+/* Owning convenience form, as gen_forward: creates the trace at
+ * this function's declaration and frees it on its only exit path.
+ * Callers inside loops use gen_forward_swapped_into instead. */
+void gen_forward_swapped(const gen_model *m, const gen_config *cfg,
+                         const gen_example *ex, int swap_cycle,
+                         const float *W_swap,
+                         gen_forward_result *out) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(cfg != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(out != NULL);
+    gen_trace *tr = gen_trace_create();
+    gen_forward_swapped_into(m, cfg, ex, swap_cycle, W_swap, out,
+                             tr);
     gen_trace_free(tr);
 }
 
 void gen_infer(const gen_model *m, const int32_t *x, int T,
                float logits[GEN_V]) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(x != NULL);
+    GEN_ASSERT(logits != NULL);
+    GEN_ASSERT(T >= 1 && T <= GEN_TMAX);
+    for (int s = 0; s < T; s++) GEN_ASSERT(x[s] >= 0 && x[s] < GEN_V);
     /* Bridges inactive: no workspace is created or consulted, and
      * a = A_M(0) = b_A. The result cannot depend on any ponder. */
     const float *tA = gen_model_params_const(m, GEN_FAM_THETA_A);

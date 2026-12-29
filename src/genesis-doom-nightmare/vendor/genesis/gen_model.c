@@ -13,9 +13,13 @@
 
 /* ---------------- RNG: splitmix64 ---------------- */
 
-void gen_rng_seed(gen_rng *r, uint64_t seed) { r->s = seed; }
+void gen_rng_seed(gen_rng *r, uint64_t seed) {
+    GEN_ASSERT(r != NULL);
+    r->s = seed;
+}
 
 uint64_t gen_rng_next(gen_rng *r) {
+    GEN_ASSERT(r != NULL);
     uint64_t z = (r->s += 0x9E3779B97F4A7C15ull);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
@@ -23,23 +27,32 @@ uint64_t gen_rng_next(gen_rng *r) {
 }
 
 float gen_rng_uniform(gen_rng *r) {
+    GEN_ASSERT(r != NULL);
     /* top 24 bits -> [0,1), exactly representable steps in FP32 */
-    return (float)(gen_rng_next(r) >> 40) * (1.0f / 16777216.0f);
+    float u = (float)(gen_rng_next(r) >> 40) * (1.0f / 16777216.0f);
+    GEN_ASSERT(u >= 0.0f && u < 1.0f);
+    return u;
 }
 
 float gen_rng_xavier(gen_rng *r, float bound) {
-    return (2.0f * gen_rng_uniform(r) - 1.0f) * bound;
+    GEN_ASSERT(r != NULL);
+    GEN_ASSERT(bound >= 0.0f);
+    float v = (2.0f * gen_rng_uniform(r) - 1.0f) * bound;
+    GEN_ASSERT(v >= -bound && v <= bound);
+    return v;
 }
 
 /* ---------------- config ---------------- */
 
 void gen_config_init(gen_config *c) {
+    GEN_ASSERT(c != NULL);
     c->workspace_persistent = 0;    /* A-19: stateless (adopted) */
     c->adapter_trainable_in_f1 = 1; /* A-21: thetaA trainable (adopted) */
     c->cycles = GEN_CYCLES;
     c->comm_disabled = 0;
     c->abort_after_cycle = -1;
-    c->adapter_bound_diag = 0; /* Crew GH diagnostic; off by default */
+    c->adapter_bound_diag = 0;
+    GEN_ASSERT(c->cycles == GEN_CYCLES && c->workspace_persistent == 0); /* Crew GH diagnostic; off by default */
 }
 
 int gen_logical_block_layer(int l_phys, int b) {
@@ -47,6 +60,7 @@ int gen_logical_block_layer(int l_phys, int b) {
     int e = ((b + 1) * l_phys) / GEN_NB - 1;
     if (e < 0) e = 0;
     if (e > l_phys - 1) e = l_phys - 1;
+    GEN_ASSERT(e >= 0 && e <= l_phys - 1);
     return e;
 }
 
@@ -69,35 +83,55 @@ size_t gen_model_family_count(int family) {
 size_t gen_model_total_count(void) {
     size_t t = 0;
     for (int f = 0; f < GEN_FAM_COUNT; f++) t += gen_counts[f];
+    GEN_ASSERT(t == GEN_COUNT_TOTAL);
     return t;
 }
 
 gen_model *gen_model_create(void) {
-    /* The layout must reproduce the inventory exactly (595,712). */
-    if (gen_model_total_count() != GEN_COUNT_TOTAL) return NULL;
-    if (GEN_V * GEN_DS + GEN_TMAX * GEN_DS + GEN_NB * 2112
-        != GEN_COUNT_THETA_L) return NULL;
-    if (GEN_NB * 49664 != GEN_COUNT_THETA_C) return NULL;
-    if (GEN_NB * 192 != GEN_COUNT_THETA_W) return NULL;
-    if (GEN_DA * (GEN_NB * GEN_D) + GEN_DA != GEN_COUNT_THETA_A)
-        return NULL;
-    if (GEN_V * GEN_DM + GEN_HM * (GEN_DM + GEN_DA) + GEN_HM
-        + GEN_V * GEN_HM + GEN_V != GEN_COUNT_THETA_MCORE) return NULL;
+    /* Allocation Discipline (Pass R3-c): both allocations sit in
+     * this declaration block, one backing block for all six
+     * families, and the wiring loop below allocates nothing;
+     * gen_model_free releases the block as a block. The layout
+     * must reproduce the inventory exactly (595,712). The checks
+     * free both allocations on failure, so a failed create
+     * returns NULL holding nothing, the same observable outcome
+     * the per-family form produced at every failure point. */
+    size_t total = gen_model_total_count();
     gen_model *m = (gen_model *)calloc(1, sizeof(*m));
-    if (!m) return NULL;
-    for (int f = 0; f < GEN_FAM_COUNT; f++) {
-        m->fam[f] = (float *)calloc(gen_counts[f], sizeof(float));
-        if (!m->fam[f]) {
-            gen_model_free(m);
-            return NULL;
-        }
+    float *block = (float *)calloc(total, sizeof(float));
+    if (!m || !block) {
+        free(m);
+        free(block);
+        return NULL;
     }
+    if (total != GEN_COUNT_TOTAL
+        || GEN_V * GEN_DS + GEN_TMAX * GEN_DS + GEN_NB * 2112
+            != GEN_COUNT_THETA_L
+        || GEN_NB * 49664 != GEN_COUNT_THETA_C
+        || GEN_NB * 192 != GEN_COUNT_THETA_W
+        || GEN_DA * (GEN_NB * GEN_D) + GEN_DA != GEN_COUNT_THETA_A
+        || GEN_V * GEN_DM + GEN_HM * (GEN_DM + GEN_DA) + GEN_HM
+            + GEN_V * GEN_HM + GEN_V != GEN_COUNT_THETA_MCORE) {
+        free(m);
+        free(block);
+        return NULL;
+    }
+    {
+        size_t off = 0;
+        for (int f = 0; f < GEN_FAM_COUNT; f++) {
+            m->fam[f] = block + off;
+            off += gen_counts[f];
+        }
+        GEN_ASSERT(off == total);
+    }
+    GEN_ASSERT(m->fam[0] != NULL);
+    GEN_ASSERT(m->fam[GEN_FAM_COUNT - 1] != NULL);
     return m;
 }
 
 void gen_model_free(gen_model *m) {
     if (!m) return;
-    for (int f = 0; f < GEN_FAM_COUNT; f++) free(m->fam[f]);
+    free(m->fam[0]);    /* the one backing block, carved by fam[] */
     free(m);
 }
 
@@ -114,14 +148,19 @@ const float *gen_model_params_const(const gen_model *m, int family) {
 /* ---------------- initialization (charter S2) ---------------- */
 
 static float xavier_bound(int fan_in, int fan_out) {
+    GEN_ASSERT(fan_in + fan_out > 0);
     return sqrtf(6.0f / (float)(fan_in + fan_out));
 }
 
 static void fill_xavier(gen_rng *r, float *p, size_t n, float bound) {
+    GEN_ASSERT(r != NULL);
+    GEN_ASSERT(p != NULL);
     for (size_t i = 0; i < n; i++) p[i] = gen_rng_xavier(r, bound);
 }
 
 static void init_hemi(gen_rng *r, float *fam) {
+    GEN_ASSERT(r != NULL);
+    GEN_ASSERT(fam != NULL);
     const int d = GEN_DS;
     fill_xavier(r, GEN_HEMI_E(fam), (size_t)GEN_V * d,
                 xavier_bound(GEN_V, d));
@@ -137,6 +176,8 @@ static void init_hemi(gen_rng *r, float *fam) {
 }
 
 void gen_model_init(gen_model *m, gen_rng *rng) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(rng != NULL);
     init_hemi(rng, m->fam[GEN_FAM_THETA_L]);
     init_hemi(rng, m->fam[GEN_FAM_THETA_R]);
     float *tc = m->fam[GEN_FAM_THETA_C];
@@ -173,6 +214,9 @@ void gen_model_init(gen_model *m, gen_rng *rng) {
 /* ---------------- digests ---------------- */
 
 void gen_model_digest(const gen_model *m, int family, char out[65]) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(out != NULL);
+    GEN_ASSERT(family >= -1 && family < GEN_FAM_COUNT);
     mj_sha256_ctx c;
     mj_sha256_init(&c);
     if (family >= 0) {
@@ -191,9 +235,22 @@ void gen_model_digest(const gen_model *m, int family, char out[65]) {
         out[2 * i + 1] = hexd[dig[i] & 15];
     }
     out[64] = '\0';
+    GEN_ASSERT(strlen(out) == 64);
 }
 
+/* Named maximum chunk count for the digest read below (Rule 2,
+ * DQ2). The cap is on the chunk count rather than on lines (this
+ * reader is byte-oriented, not line-oriented): 1,250,000 chunks of
+ * 8192 bytes is 10,240,000,000 bytes, more than four thousand
+ * times the roughly 2.4 MB checkpoint files this function digests
+ * in the tree's use. Past the cap the read stops and the digest
+ * takes this function's existing failure shape, the empty string
+ * it already returns when the file cannot be opened. */
+#define GEN_MODEL_DIGEST_CHUNKS_MAX ((size_t)1250000)
+
 void gen_model_digest_file(const char *path, char out[65]) {
+    GEN_ASSERT(path != NULL);
+    GEN_ASSERT(out != NULL);
     FILE *f = fopen(path, "rb");
     if (!f) {
         out[0] = '\0';
@@ -203,9 +260,20 @@ void gen_model_digest_file(const char *path, char out[65]) {
     mj_sha256_init(&c);
     uint8_t buf[8192];
     size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+    size_t chunks = 0;
+    int over = 0;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        if (++chunks > GEN_MODEL_DIGEST_CHUNKS_MAX) {
+            over = 1;
+            break;
+        }
         mj_sha256_update(&c, buf, n);
+    }
     fclose(f);
+    if (over) {
+        out[0] = '\0';
+        return;
+    }
     uint8_t dig[MJ_SHA256_LEN];
     mj_sha256_final(&c, dig);
     static const char hexd[] = "0123456789abcdef";
@@ -214,6 +282,7 @@ void gen_model_digest_file(const char *path, char out[65]) {
         out[2 * i + 1] = hexd[dig[i] & 15];
     }
     out[64] = '\0';
+    GEN_ASSERT(strlen(out) == 64);
 }
 
 /* ---------------- checkpoints ("GNCK1") ---------------- */
@@ -226,29 +295,50 @@ void gen_model_digest_file(const char *path, char out[65]) {
 int gen_checkpoint_save(const gen_model *m, const void *extra,
                         size_t extra_len, const char *path) {
     FILE *f = fopen(path, "wb");
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(path != NULL);
+    GEN_ASSERT(extra != NULL || extra_len == 0);
     if (!f) return -1;
     int rc = -1;
     uint32_t ver = GEN_CKPT_VERSION;
     uint64_t elen = (uint64_t)extra_len;
-    if (fwrite(GEN_CKPT_MAGIC, 1, 5, f) != 5) goto done;
-    if (fwrite(&ver, sizeof ver, 1, f) != 1) goto done;
-    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+    /* Rule 1 (Pass R3-c): the cleanup idiom restructured to a
+     * status flag and a single exit. Every write is gated on the
+     * success of the writes before it, so the byte stream on
+     * every failure path is the received code's exactly; the
+     * close-and-settle block runs once, at the end, as before. */
+    int ok = fwrite(GEN_CKPT_MAGIC, 1, 5, f) == 5;
+    if (ok) ok = fwrite(&ver, sizeof ver, 1, f) == 1;
+    for (int fam = 0; fam < GEN_FAM_COUNT && ok; fam++) {
         uint64_t cnt = (uint64_t)gen_counts[fam];
-        if (fwrite(&cnt, sizeof cnt, 1, f) != 1) goto done;
-        if (fwrite(m->fam[fam], sizeof(float), gen_counts[fam], f)
-            != gen_counts[fam]) goto done;
+        ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
+            && fwrite(m->fam[fam], sizeof(float), gen_counts[fam], f)
+                == gen_counts[fam];
     }
-    if (fwrite(&elen, sizeof elen, 1, f) != 1) goto done;
-    if (elen > 0 && fwrite(extra, 1, (size_t)elen, f) != (size_t)elen)
-        goto done;
-    {
+    if (ok) ok = fwrite(&elen, sizeof elen, 1, f) == 1;
+    if (ok && elen > 0)
+        ok = fwrite(extra, 1, (size_t)elen, f) == (size_t)elen;
+    if (ok) {
         int cres = fclose(f);
         f = NULL;
         if (cres == 0) rc = 0;
     }
-done:
     if (f) fclose(f);
     return rc;
+}
+
+/* Largest per-family UDEC16 group count in the model. The GNCK2
+ * save and load buffers are sized once from this at their
+ * functions' declaration scope (Allocation Discipline, Pass
+ * R3-c), replacing the per-family allocations inside the loops. */
+static size_t gen_ckpt_buf_groups(void) {
+    size_t mx = 0;
+    for (int f = 0; f < GEN_FAM_COUNT; f++) {
+        size_t g = (size_t)gen_udec16_groups((int)gen_counts[f]);
+        if (g > mx) mx = g;
+    }
+    GEN_ASSERT(mx > 0);
+    return mx;
 }
 
 /* ---------------- checkpoints ("GNCK2", Item 3) ----------------
@@ -260,122 +350,139 @@ done:
 
 int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
                                size_t extra_len, const char *path) {
+    size_t ngr_max = gen_ckpt_buf_groups();
+    uint8_t *codes = (uint8_t *)malloc(ngr_max * GEN_UDEC16_GROUP * 2);
+    float *scales = (float *)malloc(ngr_max * sizeof(float));
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(path != NULL);
+    GEN_ASSERT(extra != NULL || extra_len == 0);
     FILE *f = fopen(path, "wb");
-    if (!f) return -1;
+    if (!f) {
+        free(codes);
+        free(scales);
+        return -1;
+    }
     int rc = -1;
     uint32_t ver = GEN_CKPT2_VERSION;
     uint64_t elen = (uint64_t)extra_len;
-    if (fwrite(GEN_CKPT2_MAGIC, 1, 5, f) != 5) goto done;
-    if (fwrite(&ver, sizeof ver, 1, f) != 1) goto done;
-    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+    /* Rule 1 (Pass R3-c): status flag and single exit, as in
+     * gen_checkpoint_save. The buffer check keeps its received
+     * position, after the header writes, so an allocation
+     * failure leaves the same 9-byte file it left before. */
+    int ok = fwrite(GEN_CKPT2_MAGIC, 1, 5, f) == 5;
+    if (ok) ok = fwrite(&ver, sizeof ver, 1, f) == 1;
+    if (ok) ok = codes != NULL && scales != NULL;
+    for (int fam = 0; fam < GEN_FAM_COUNT && ok; fam++) {
         uint64_t cnt = (uint64_t)gen_counts[fam];
         uint64_t ngr = (uint64_t)gen_udec16_groups((int)gen_counts[fam]);
-        uint8_t *codes = (uint8_t *)malloc((size_t)ngr * GEN_UDEC16_GROUP * 2);
-        float *scales = (float *)malloc((size_t)ngr * sizeof(float));
-        if (!codes || !scales) {
-            free(codes);
-            free(scales);
-            goto done;
-        }
         gen_udec16_quant_row(m->fam[fam], (int)gen_counts[fam], codes, scales);
-        int ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
+        ok = fwrite(&cnt, sizeof cnt, 1, f) == 1
             && fwrite(&ngr, sizeof ngr, 1, f) == 1
             && fwrite(scales, sizeof(float), (size_t)ngr, f) == (size_t)ngr
             && fwrite(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
                 == (size_t)ngr * GEN_UDEC16_GROUP * 2;
-        free(codes);
-        free(scales);
-        if (!ok) goto done;
     }
-    if (fwrite(&elen, sizeof elen, 1, f) != 1) goto done;
-    if (elen > 0 && fwrite(extra, 1, (size_t)elen, f) != (size_t)elen)
-        goto done;
-    {
+    if (ok) ok = fwrite(&elen, sizeof elen, 1, f) == 1;
+    if (ok && elen > 0)
+        ok = fwrite(extra, 1, (size_t)elen, f) == (size_t)elen;
+    if (ok) {
         int cres = fclose(f);
         f = NULL;
         if (cres == 0) rc = 0;
     }
-done:
+    free(codes);
+    free(scales);
     if (f) fclose(f);
     return rc;
 }
 
 static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
                                      size_t extra_cap, size_t *extra_len) {
+    size_t ngr_max = gen_ckpt_buf_groups();
+    uint8_t *codes = (uint8_t *)malloc(ngr_max * GEN_UDEC16_GROUP * 2);
+    float *scales = (float *)malloc(ngr_max * sizeof(float));
+    GEN_ASSERT(f != NULL);
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(extra != NULL || extra_cap == 0);
     int rc = -1;
     uint32_t ver = 0;
-    if (fread(&ver, sizeof ver, 1, f) != 1) goto done;
-    if (ver != GEN_CKPT2_VERSION) goto done;
-    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+    /* Rule 1 (Pass R3-c): status flag and single exit. The &&
+     * chains keep the received read order and short-circuit at
+     * the same field on every failure path, so the stream
+     * position and the set of families decoded before a failure
+     * are the received code's exactly. */
+    int ok = codes != NULL && scales != NULL;
+    if (ok) ok = fread(&ver, sizeof ver, 1, f) == 1;
+    if (ok) ok = ver == GEN_CKPT2_VERSION;
+    for (int fam = 0; fam < GEN_FAM_COUNT && ok; fam++) {
         uint64_t cnt = 0;
         uint64_t ngr = 0;
-        if (fread(&cnt, sizeof cnt, 1, f) != 1) goto done;
-        if (cnt != (uint64_t)gen_counts[fam]) goto done;
-        if (fread(&ngr, sizeof ngr, 1, f) != 1) goto done;
-        if (ngr != (uint64_t)gen_udec16_groups((int)gen_counts[fam]))
-            goto done;
-        uint8_t *codes = (uint8_t *)malloc((size_t)ngr * GEN_UDEC16_GROUP * 2);
-        float *scales = (float *)malloc((size_t)ngr * sizeof(float));
-        if (!codes || !scales) {
-            free(codes);
-            free(scales);
-            goto done;
+        ok = fread(&cnt, sizeof cnt, 1, f) == 1
+            && cnt == (uint64_t)gen_counts[fam]
+            && fread(&ngr, sizeof ngr, 1, f) == 1
+            && ngr == (uint64_t)gen_udec16_groups((int)gen_counts[fam]);
+        if (ok) {
+            ok = fread(scales, sizeof(float), (size_t)ngr, f)
+                    == (size_t)ngr
+                && fread(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
+                    == (size_t)ngr * GEN_UDEC16_GROUP * 2;
+            if (ok)
+                gen_udec16_decode_row(codes, scales, (int)gen_counts[fam],
+                                      m->fam[fam]);
         }
-        int ok = fread(scales, sizeof(float), (size_t)ngr, f) == (size_t)ngr
-            && fread(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
-                == (size_t)ngr * GEN_UDEC16_GROUP * 2;
-        if (ok)
-            gen_udec16_decode_row(codes, scales, (int)gen_counts[fam],
-                                  m->fam[fam]);
-        free(codes);
-        free(scales);
-        if (!ok) goto done;
     }
-    {
+    if (ok) {
         uint64_t elen = 0;
-        if (fread(&elen, sizeof elen, 1, f) != 1) goto done;
-        if (elen > (uint64_t)extra_cap) goto done;
-        if (elen > 0 && fread(extra, 1, (size_t)elen, f) != (size_t)elen)
-            goto done;
-        if (extra_len) *extra_len = (size_t)elen;
+        ok = fread(&elen, sizeof elen, 1, f) == 1
+            && elen <= (uint64_t)extra_cap
+            && (elen == 0
+                || fread(extra, 1, (size_t)elen, f) == (size_t)elen);
+        if (ok && extra_len) *extra_len = (size_t)elen;
     }
-    rc = 0;
-done:
+    if (ok) rc = 0;
+    free(codes);
+    free(scales);
     return rc;
 }
 
 int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
                         size_t *extra_len, const char *path) {
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(path != NULL);
+    GEN_ASSERT(extra != NULL || extra_cap == 0);
     FILE *f = fopen(path, "rb");
     if (!f) return -1;
     int rc = -1;
     char magic[5];
     uint32_t ver = 0;
-    if (fread(magic, 1, 5, f) != 5) goto done;
-    if (memcmp(magic, GEN_CKPT2_MAGIC, 5) == 0) {
+    /* Rule 1 (Pass R3-c): the GNCK2 dispatch and the GNCK1 path
+     * become two branches of one structured descent; the file is
+     * closed once, at the single exit, as before. Read order and
+     * failure positions match the received code field by field. */
+    int ok = fread(magic, 1, 5, f) == 5;
+    if (ok && memcmp(magic, GEN_CKPT2_MAGIC, 5) == 0) {
         rc = gen_checkpoint_load_gnck2(f, m, extra, extra_cap, extra_len);
-        goto done;
+    } else if (ok) {
+        ok = memcmp(magic, GEN_CKPT_MAGIC, 5) == 0
+            && fread(&ver, sizeof ver, 1, f) == 1
+            && ver == GEN_CKPT_VERSION;
+        for (int fam = 0; fam < GEN_FAM_COUNT && ok; fam++) {
+            uint64_t cnt = 0;
+            ok = fread(&cnt, sizeof cnt, 1, f) == 1
+                && cnt == (uint64_t)gen_counts[fam]
+                && fread(m->fam[fam], sizeof(float), gen_counts[fam], f)
+                    == gen_counts[fam];
+        }
+        if (ok) {
+            uint64_t elen = 0;
+            ok = fread(&elen, sizeof elen, 1, f) == 1
+                && elen <= (uint64_t)extra_cap
+                && (elen == 0
+                    || fread(extra, 1, (size_t)elen, f) == (size_t)elen);
+            if (ok && extra_len) *extra_len = (size_t)elen;
+        }
+        if (ok) rc = 0;
     }
-    if (memcmp(magic, GEN_CKPT_MAGIC, 5) != 0) goto done;
-    if (fread(&ver, sizeof ver, 1, f) != 1) goto done;
-    if (ver != GEN_CKPT_VERSION) goto done;
-    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
-        uint64_t cnt = 0;
-        if (fread(&cnt, sizeof cnt, 1, f) != 1) goto done;
-        if (cnt != (uint64_t)gen_counts[fam]) goto done;
-        if (fread(m->fam[fam], sizeof(float), gen_counts[fam], f)
-            != gen_counts[fam]) goto done;
-    }
-    {
-        uint64_t elen = 0;
-        if (fread(&elen, sizeof elen, 1, f) != 1) goto done;
-        if (elen > (uint64_t)extra_cap) goto done;
-        if (elen > 0 && fread(extra, 1, (size_t)elen, f) != (size_t)elen)
-            goto done;
-        if (extra_len) *extra_len = (size_t)elen;
-    }
-    rc = 0;
-done:
-    fclose(f);
+    if (fclose(f) != 0) rc = -1;
     return rc;
 }

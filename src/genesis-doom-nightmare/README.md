@@ -25,7 +25,8 @@ the game interface (reset / step / telemetry) and for the emotion probe rules in
   floors (coverage 0.05, top 0.01) decide UNDETERMINED.
 
 ## Build
-Linux: ./build.sh gives build/linux/hs_doom_genesis (headless).
+Linux: ./build.sh gives build/linux/hs_doom_genesis (headless), plus the GNCK tools
+build/linux/gnck_convert and build/linux/gnck_eval.
 Linux cross-compile for Windows: ./build.sh win gives build/win/hs_doom_genesis.exe.
 Windows with MinGW-w64: build_win.bat.
 

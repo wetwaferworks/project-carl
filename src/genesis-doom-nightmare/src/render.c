@@ -1,6 +1,7 @@
 /* render.c - software compositor: Doom pane + right-hand PCHIE/Genesis panel.
  * Pure C, no libraries. 5x7 bitmap font (ASCII 32..95). */
 #include "genesis_doom.h"
+#include "genesis/gen_genesis.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -34,19 +35,23 @@ static const char *const EMO[34] = {
 
 static void px(gd_canvas_t *c, int x, int y, uint32_t col)
 {
+    GEN_ASSERT(c != NULL);
     if (x >= 0 && y >= 0 && x < c->w && y < c->h) c->px[y * c->w + x] = col;
 }
 
 static void rect(gd_canvas_t *c, int x, int y, int w, int h, uint32_t col)
 {
+    GEN_ASSERT(c != NULL);
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) px(c, x + i, y + j, col);
 }
 
 static void glyph(gd_canvas_t *c, int x, int y, char ch, int s, uint32_t col)
 {
+    GEN_ASSERT(c != NULL && s > 0);
     unsigned u = (unsigned char)ch;
     if (u >= 'a' && u <= 'z') u -= 32;
     if (u < 32 || u > 95) u = '?';
+    GEN_ASSERT(u >= 32 && u <= 95);
     const uint8_t *g = FONT[u - 32];
     for (int i = 0; i < 5; i++)
         for (int j = 0; j < 7; j++)
@@ -55,6 +60,7 @@ static void glyph(gd_canvas_t *c, int x, int y, char ch, int s, uint32_t col)
 
 static void text(gd_canvas_t *c, int x, int y, const char *t, int s, uint32_t col)
 {
+    GEN_ASSERT(c != NULL && t != NULL && s > 0);
     for (; *t; t++, x += 6 * s) glyph(c, x, y, *t, s, col);
 }
 
@@ -70,12 +76,16 @@ static void text(gd_canvas_t *c, int x, int y, const char *t, int s, uint32_t co
 
 void gd_render_doom_pane(gd_canvas_t *c, int dw, int dh)
 {
+    GEN_ASSERT(c != NULL);
+    GEN_ASSERT(dw > 0 && dh > 0);
     const uint8_t *p = gd_doom_pixels();
     const uint32_t *pal = gd_doom_palette();
     for (int y = 0; y < dh; y++) {
         int sy = y * 200 / dh;
+        GEN_ASSERT(sy >= 0 && sy < 200);
         for (int x = 0; x < dw; x++) {
             int sx = x * 320 / dw;
+            GEN_ASSERT(sx >= 0 && sx < 320);
             if (x < c->w && y < c->h) c->px[y * c->w + x] = pal[p[sy * 320 + sx]] & 0xFFFFFFu;
         }
     }
@@ -83,18 +93,23 @@ void gd_render_doom_pane(gd_canvas_t *c, int dw, int dh)
 
 static void bar(gd_canvas_t *c, int x, int y, int w, int h, float v, uint32_t col)
 {
+    GEN_ASSERT(c != NULL);
     if (v < 0) v = 0;
     if (v > 1) v = 1;
+    GEN_ASSERT(v >= 0 && v <= 1);
     rect(c, x, y, w, h, 0x202838u);
     rect(c, x, y, (int)(w * v), h, col);
 }
 
 static void spark(gd_canvas_t *c, int x, int y, int w, int h, const float *v, int n, uint32_t col)
 {
+    GEN_ASSERT(c != NULL);
+    GEN_ASSERT(v != NULL || n < 2);
     float lo = 1e30f, hi = -1e30f;
     rect(c, x, y, w, h, 0x181E2Au);
     if (n < 2) return;
     for (int i = 0; i < n; i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+    GEN_ASSERT(n < 2 || hi >= lo);
     for (int i = 0; i < n; i++) {
         int bx = x + i * w / n;
         float f = hi > lo ? (v[i] - lo) / (hi - lo) : 0.5f;
@@ -103,25 +118,33 @@ static void spark(gd_canvas_t *c, int x, int y, int w, int h, const float *v, in
     }
 }
 
-void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_status_t *st,
-                     int threads, const char *wad_name, double tics_per_sec)
+/* Panel sections (Pass R4-d): gd_render_panel decomposed into its
+ * three separable display sections, each returning the y cursor the
+ * next section starts from. Section order and every draw call are
+ * unchanged. */
+static int panel_header(gd_canvas_t *c, int x, int y, int s, int lh, const gd_status_t *st,
+                        int threads)
 {
     char b[160];
-    int x = x0 + 6, y = y0 + 4;
-    int s = 1; /* panel stays 320 px wide at both window scales */
-    int lh = 8 * s + (s == 2 ? 2 : 1);
-    rect(c, x0, y0, pw, ph, COL_BG);
-    rect(c, x0, y0, 1, ph, COL_LINE);
-
+    GEN_ASSERT(c != NULL && st != NULL);
+    GEN_ASSERT(threads >= 1);
     text(c, x, y, "PCHIE / GENESIS STATUS", s, COL_HEAD); y += lh;
     snprintf(b, sizeof b, "GENESIS %lu PARAMS  THREADS %d", (unsigned long)st->params, threads);
     text(c, x, y, b, s, COL_DIM); y += lh + 2;
+    return y;
+}
 
+static int panel_probe(gd_canvas_t *c, int x, int y, int pw, int s, int lh, const gd_status_t *st)
+{
+    char b[160];
+    GEN_ASSERT(c != NULL && st != NULL);
     text(c, x, y, "EMOTION PROBE + STABILITY", s, COL_HEAD); y += lh;
     text(c, x, y, "MODE: NUMERIC AFFECT (MAPPED)", s, COL_WARN); y += lh;
     text(c, x, y, "NO LANGUAGE MODEL - NOT A FEELING", s, COL_DIM); y += lh;
-    if (st->probe_determined && st->probe_top >= 0)
+    if (st->probe_determined && st->probe_top >= 0) {
+        GEN_ASSERT(st->probe_top < 34);
         snprintf(b, sizeof b, "MOOD: %s", EMO[st->probe_top]);
+    }
     else
         snprintf(b, sizeof b, "MOOD: UNDETERMINED");
     text(c, x, y, b, s, st->probe_determined ? COL_GOOD : COL_WARN); y += lh;
@@ -149,11 +172,19 @@ void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_st
         }
     }
     y += 2; rect(c, x, y, pw - 12, 1, COL_LINE); y += 3;
+    return y;
+}
 
+static int panel_doom(gd_canvas_t *c, int x, int y, int pw, int s, int lh, const gd_status_t *st,
+                      double tics_per_sec)
+{
+    char b[160];
+    GEN_ASSERT(c != NULL && st != NULL);
     text(c, x, y, "NIGHTMARE DOOM TELEMETRY", s, COL_HEAD); y += lh;
     {
         static const char *const sn[6] = {"?", "I'M TOO YOUNG TO DIE", "HEY NOT TOO ROUGH", "HURT ME PLENTY", "ULTRA-VIOLENCE", "NIGHTMARE!"};
         int sk = st->skill_cli >= 1 && st->skill_cli <= 5 ? st->skill_cli : 0;
+        GEN_ASSERT(sk >= 0 && sk <= 5);
         snprintf(b, sizeof b, "EPISODE %d  SKILL %d %s", st->episode, st->skill_cli, sn[sk]);
     }
     text(c, x, y, b, s, COL_FG); y += lh;
@@ -174,7 +205,14 @@ void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_st
     snprintf(b, sizeof b, "EP REWARD %.1f   %.0f TICS/S", st->ep_reward, tics_per_sec);
     text(c, x, y, b, s, COL_DIM); y += lh;
     y += 2; rect(c, x, y, pw - 12, 1, COL_LINE); y += 3;
+    return y;
+}
 
+static void panel_learning(gd_canvas_t *c, int x, int y, int pw, int s, int lh, const gd_status_t *st,
+                           const char *wad_name)
+{
+    char b[160];
+    GEN_ASSERT(c != NULL && st != NULL);
     text(c, x, y, "MJOLNIR GENESIS LEARNING", s, COL_HEAD); y += lh;
     snprintf(b, sizeof b, "STEP %d   DREAM %d", st->step, st->dreams);
     text(c, x, y, b, s, COL_FG); y += lh;
@@ -185,6 +223,7 @@ void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_st
     snprintf(b, sizeof b, "VAL LOSS %.4f -> %.4f", st->last_loss_pre, st->last_loss_post);
     text(c, x, y, b, s, COL_FG); y += lh;
     text(c, x, y, "VAL LOSS TREND", s, COL_DIM); y += lh;
+    GEN_ASSERT(st->loss_hist_n >= 0 && st->loss_hist_n <= 64 && st->reward_hist_n >= 0 && st->reward_hist_n <= 64);
     spark(c, x, y, pw - 14, 8 * s, st->loss_hist, st->loss_hist_n, COL_HEAD); y += 8 * s + 2;
     text(c, x, y, "EPISODE REWARD TREND", s, COL_DIM); y += lh;
     spark(c, x, y, pw - 14, 8 * s, st->reward_hist, st->reward_hist_n, COL_GOOD); y += 8 * s + 2;
@@ -194,4 +233,20 @@ void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_st
     text(c, x, y, b, s, COL_DIM); y += lh;
     snprintf(b, sizeof b, "WAD %.24s", wad_name ? wad_name : "-");
     text(c, x, y, b, s, COL_DIM);
+}
+
+void gd_render_panel(gd_canvas_t *c, int x0, int y0, int pw, int ph, const gd_status_t *st,
+                     int threads, const char *wad_name, double tics_per_sec)
+{
+    GEN_ASSERT(c != NULL && st != NULL);
+    GEN_ASSERT(pw > 0 && ph > 0);
+    int x = x0 + 6, y = y0 + 4;
+    int s = 1; /* panel stays 320 px wide at both window scales */
+    int lh = 8 * s + (s == 2 ? 2 : 1);
+    rect(c, x0, y0, pw, ph, COL_BG);
+    rect(c, x0, y0, 1, ph, COL_LINE);
+    y = panel_header(c, x, y, s, lh, st, threads);
+    y = panel_probe(c, x, y, pw, s, lh, st);
+    y = panel_doom(c, x, y, pw, s, lh, st, tics_per_sec);
+    panel_learning(c, x, y, pw, s, lh, st, wad_name);
 }

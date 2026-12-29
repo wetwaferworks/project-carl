@@ -2,6 +2,7 @@
  * Single instance per process (classic Doom globals). Reads player state
  * straight from the core's globals; starts levels with G_DeferedInitNew. */
 #include "genesis_doom.h"
+#include "genesis/gen_genesis.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@ static int g_skill = 4; /* sk_nightmare */
 int gd_doom_open(const char *wad_path, int skill)
 {
     hs_doom_config_t cfg;
+    GEN_ASSERT(wad_path != NULL);
     core = (hs_doom_t *)calloc(1, sizeof(hs_doom_t));
     if (!core) return -1;
     memset(&cfg, 0, sizeof(cfg));
@@ -30,26 +32,32 @@ int gd_doom_open(const char *wad_path, int skill)
     if (skill < 1) skill = 1;
     if (skill > 5) skill = 5;
     g_skill = skill - 1; /* -skill 5 == sk_nightmare (4) */
+    GEN_ASSERT(g_skill >= 0 && g_skill <= 4);
     if (hs_doom_init(core, &cfg) != 0) {
         fprintf(stderr, "hs_doom_init failed: %s\n", core->error_msg);
         return -1;
     }
+    GEN_ASSERT(core != NULL);
     return 0;
 }
 
 void gd_doom_close(void)
 {
     if (core) { hs_doom_shutdown(core); free(core); core = NULL; }
+    GEN_ASSERT(core == NULL);
 }
 
 void gd_doom_tic(uint32_t pad)
 {
+    GEN_ASSERT(core != NULL);
     hs_doom_step_cpu_phase(core, pad, 0);
     hs_doom_commit_phase(core);
+    GEN_ASSERT(core->front_idx == 0 || core->front_idx == 1);
 }
 
 static void read_state(gd_doom_state_t *o)
 {
+    GEN_ASSERT(o != NULL);
     const player_t *p = &players[consoleplayer];
     memset(o, 0, sizeof(*o));
     o->health = p->health;
@@ -64,6 +72,7 @@ static void read_state(gd_doom_state_t *o)
     o->gamestate = (int)gamestate;
     o->playerstate = (int)p->playerstate;
     o->dead = (p->playerstate == PST_DEAD || p->health <= 0) ? 1 : 0;
+    GEN_ASSERT(o->dead == 0 || o->dead == 1);
     o->menuactive = core->slots[core->front_idx].menuactive;
     o->damagecount = p->damagecount;
 }
@@ -74,19 +83,30 @@ void gd_doom_state(gd_doom_state_t *out) { read_state(out); }
 int gd_doom_reset(uint32_t episode_index)
 {
     int t;
+    GEN_ASSERT(core != NULL);
     (void)episode_index;
     advancedemo = false; /* stop the title/demo loop overriding the new game */
     G_InitNew((skill_t)g_skill, 1, 1);
     for (t = 0; t < 8; t++) gd_doom_tic(0);
     for (t = 0; t < 140; t++) { gd_doom_tic(0); if (gamestate == GS_LEVEL && players[consoleplayer].mo && leveltime > 4) break; }
+    GEN_ASSERT(t <= 140);
     return gamestate == GS_LEVEL ? 0 : -1;
 }
 
-const uint8_t *gd_doom_pixels(void) { return core->slots[core->front_idx].pixels; }
-const uint32_t *gd_doom_palette(void) { return core->slots[core->front_idx].palette; }
+const uint8_t *gd_doom_pixels(void)
+{
+    GEN_ASSERT(core != NULL);
+    return core->slots[core->front_idx].pixels;
+}
+const uint32_t *gd_doom_palette(void)
+{
+    GEN_ASSERT(core != NULL);
+    return core->slots[core->front_idx].palette;
+}
 
 uint64_t gd_doom_video_hash(void)
 {
+    GEN_ASSERT(core != NULL);
     uint64_t v = 0, a = 0;
     hs_doom_hash_state(core, &v, &a);
     return v;
@@ -116,6 +136,7 @@ const char *gd_action_name(int action)
 
 void gd_tokens_from_frame(const uint8_t *pix, const uint32_t *pal, int32_t tok[GD_TOKENS])
 {
+    GEN_ASSERT(pix != NULL && pal != NULL && tok != NULL);
     int gx, gy, x, y;
     const int cw = 320 / GD_GRID_X;          /* 40 */
     const int ch = 200 / GD_GRID_Y;          /* 50 */
@@ -131,13 +152,16 @@ void gd_tokens_from_frame(const uint8_t *pix, const uint32_t *pal, int32_t tok[G
                     n++;
                 }
             }
+            GEN_ASSERT(n > 0);
             tok[gy * GD_GRID_X + gx] = (int32_t)((sum / n) >> 1); /* 0..127 */
+            GEN_ASSERT(tok[gy * GD_GRID_X + gx] >= 0 && tok[gy * GD_GRID_X + gx] <= 127);
         }
     }
 }
 
 int gd_doom_player_xy(int *x, int *y)
 {
+    GEN_ASSERT(x != NULL && y != NULL);
     const player_t *p = &players[consoleplayer];
     if (!p->mo) { *x = 0; *y = 0; return -1; }
     *x = p->mo->x; *y = p->mo->y;

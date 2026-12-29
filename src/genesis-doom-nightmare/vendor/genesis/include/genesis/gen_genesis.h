@@ -24,10 +24,34 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <assert.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* ---- assertions (Power of Ten, Rule 5) ----
+ * GEN_ASSERT(cond) states a condition the programmer believes must
+ * hold: a precondition at a function's entry, a postcondition at its
+ * exit, or an invariant at a loop head or state transition. It is
+ * never the error path for a condition a caller can legitimately
+ * cause; boundary validation of that kind is Rule 7 checking and
+ * returns an error instead, and does not count as an assertion.
+ *
+ * The asserted expression must be side-effect free: no assignment,
+ * no increment, and no call to a function with state. The macro's
+ * expansion contains the argument exactly once: in an assertion
+ * build <assert.h> evaluates it exactly once, and in a release build
+ * (NDEBUG defined) it is not evaluated at all, so an assertion can
+ * neither change a computed result nor hide work the release build
+ * still needs.
+ *
+ * Build posture (completion plan DQ6a, the charter framing):
+ * assertions are compiled in for test and debug builds and compiled
+ * out in release under the NDEBUG convention, through <assert.h>.
+ * A failed assertion is a defect to be fixed, never a case for the
+ * calling code to handle. */
+#define GEN_ASSERT(cond) assert(cond)
 
 /* ---- fixed geometry (JD's selections; GENESIS-ARCHITECTURE.md S0) ---- */
 #define GEN_NB 8        /* logical blocks per hemisphere */
@@ -194,6 +218,31 @@ void gen_forward(const gen_model *m, const gen_config *cfg,
                  const gen_example *ex, gen_forward_result *out,
                  float *W1, float *W2, float *W3);
 
+/* Caller-owned trace form of the shared forward (Power of Ten
+ * Allocation Discipline, JD's amendment): the trace is workspace
+ * the CALLER allocates once, at its own function declaration,
+ * through gen_trace_create, passes in for reuse across calls, and
+ * releases with gen_trace_free at its own scope exit. A loop that
+ * evaluates many examples allocates no trace storage per example.
+ * The trace type is opaque here; its layout is private
+ * (gen_internal.h). gen_trace_forward re-zeroes the trace on
+ * entry, so a reused trace is indistinguishable from a fresh one.
+ * gen_forward above is the owning convenience form: it creates
+ * and frees a trace per call and is therefore not for use inside
+ * loops. */
+typedef struct gen_trace gen_trace;
+gen_trace *gen_trace_create(void);
+void gen_trace_free(gen_trace *tr);
+/* Trace pool: n traces in one allocation, for a caller whose
+ * worker slots each need a private trace (slot t uses pool + t).
+ * One gen_trace_pool_create at the caller's declaration scope,
+ * one gen_trace_pool_free at its scope exit. */
+gen_trace *gen_trace_pool_create(int n);
+void gen_trace_pool_free(gen_trace *pool);
+void gen_forward_into(const gen_model *m, const gen_config *cfg,
+                      const gen_example *ex, gen_forward_result *out,
+                      float *W1, float *W2, float *W3, gen_trace *tr);
+
 /* Counterfactual fork (VCC-SLM S13): run the forward, but replace
  * the committed workspace W_{swap_cycle} (1..cycles) with W_swap
  * before that cycle's reads. Hemisphere block outputs from that
@@ -203,11 +252,51 @@ void gen_forward_swapped(const gen_model *m, const gen_config *cfg,
                          const gen_example *ex, int swap_cycle,
                          const float *W_swap, gen_forward_result *out);
 
+/* Caller-owned trace form of gen_forward_swapped, under the same
+ * discipline as gen_forward_into: the caller allocates the trace
+ * once at its function declaration and passes it in for reuse. */
+void gen_forward_swapped_into(const gen_model *m,
+                              const gen_config *cfg,
+                              const gen_example *ex, int swap_cycle,
+                              const float *W_swap,
+                              gen_forward_result *out, gen_trace *tr);
+
 /* Normal inference: bridges inactive, no workspace created or
  * consulted (VCC-SLM S9). Uses the Metacognate's direct input path
  * with a = A_M(0). */
 void gen_infer(const gen_model *m, const int32_t *x, int T,
                float logits[GEN_V]);
+
+/* Caller-owned backward workspace (Power of Ten Pass 4, FU-2):
+ * the workspace type is opaque here; its layout is private
+ * (gen_internal.h), as the trace's is. gen_bwd_ws_create
+ * allocates a workspace
+ * (forward trace, gradient buffers, and the batch accumulator
+ * and per-example arrays) at its own declaration and transfers
+ * ownership visibly to the caller, who releases it with
+ * gen_bwd_ws_free at its own scope exit. The pool form buys n
+ * workspaces in a fixed set of allocations, one per worker slot
+ * (slot t uses pool + t), released with gen_bwd_ws_pool_free;
+ * pool slots are released only that way, never with
+ * gen_bwd_ws_free. A loop that computes gradients for many
+ * examples allocates no backward storage per example. */
+typedef struct gen_bwd_ws gen_bwd_ws;
+gen_bwd_ws *gen_bwd_ws_create(void);
+void gen_bwd_ws_free(gen_bwd_ws *ws);
+gen_bwd_ws *gen_bwd_ws_pool_create(int n);
+void gen_bwd_ws_pool_free(gen_bwd_ws *pool);
+
+/* Caller-owned form of gen_batch_grad: the workspace is the
+ * caller's, is reused across calls, and is neither created nor
+ * released here. The accumulator inside it is re-zeroed on
+ * entry, so a reused workspace is indistinguishable from a
+ * fresh one at every read. gen_batch_grad below is the owning
+ * convenience form: it creates and frees a workspace per call
+ * and is therefore not for use inside loops. */
+float gen_batch_grad_into(const gen_model *m, const gen_config *cfg,
+                          const gen_example *batch, size_t n,
+                          float *grads_out[GEN_FAM_COUNT],
+                          gen_bwd_ws *ws);
 
 /* Full analytic gradient of the loss for one example, per family
  * (arrays of the family counts). Gradients are computed for ALL
@@ -218,7 +307,9 @@ void gen_backward(const gen_model *m, const gen_config *cfg,
 
 /* Mean loss and mean gradient over a batch (the learn() S4-S6 core).
  * grads_out[fam] must be caller arrays of the family counts (or NULL
- * per family to skip). Returns the mean loss. */
+ * per family to skip). Returns the mean loss. Owning convenience
+ * form of gen_batch_grad_into (see above): it creates and frees a
+ * workspace per call. */
 float gen_batch_grad(const gen_model *m, const gen_config *cfg,
                      const gen_example *batch, size_t n,
                      float *grads_out[GEN_FAM_COUNT]);
@@ -302,6 +393,38 @@ int gen_learn(gen_model *live, const gen_config *cfg,
               const gen_example *val_batch, size_t n_val,
               struct gen_journal *j, const char *txn_id,
               gen_learn_result *res);
+
+/* Caller-owned learn workspace (Power of Ten Pass R3-b): the
+ * workspace type is opaque here; its layout is private
+ * (gen_internal.h), as the backward workspace's is.
+ * gen_learn_ws_create allocates the transaction's storage (the
+ * batch-loss and FD-probe forward trace, a backward workspace,
+ * the S6 gradient arrays, the S7 probe subset arrays, and the
+ * S8 candidate model) at its own declaration and transfers
+ * ownership visibly to the caller, who releases it with
+ * gen_learn_ws_free at its own scope exit. A caller that runs
+ * many transactions (the learner's dream loop) allocates no
+ * learn storage per transaction. */
+typedef struct gen_learn_ws gen_learn_ws;
+gen_learn_ws *gen_learn_ws_create(void);
+void gen_learn_ws_free(gen_learn_ws *ws);
+
+/* Caller-owned form of gen_learn: the workspace is the caller's,
+ * is reused across transactions, and is neither created nor
+ * released here. Every workspace array the transaction reads is
+ * fully rewritten before the read (the gradient arrays by
+ * gen_batch_grad_into's entry discipline, the candidate model
+ * by gen_opt_candidate, which writes every parameter of every
+ * family), so a reused workspace is indistinguishable from a
+ * fresh one at every read. gen_learn above is the owning
+ * convenience form: it creates and frees a workspace per call
+ * and is therefore not for use inside loops. */
+int gen_learn_into(gen_model *live, const gen_config *cfg,
+                   const gen_policy *policy,
+                   const gen_example *train_batch, size_t n_train,
+                   const gen_example *val_batch, size_t n_val,
+                   struct gen_journal *j, const char *txn_id,
+                   gen_learn_result *res, gen_learn_ws *ws);
 
 /* One ponder() transaction: forward only, journaled, no parameter
  * change. Fills res (digests) when non-NULL. */

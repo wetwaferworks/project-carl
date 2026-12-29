@@ -68,6 +68,13 @@ struct gd_learner {
     gen_config cfg;
     gen_policy pol;
     gen_trace *trace;
+    gen_trace *slot_trace;  /* Pass 3, P1: one caller-owned trace per
+                             * dispatch slot, pooled in gd_learner_create */
+    int slot_trace_n;
+    gen_bwd_ws *slot_bwd;   /* Pass 4, FU-2: one caller-owned backward
+                             * workspace per dispatch slot, pooled
+                             * beside slot_trace in gd_learner_create */
+    int slot_bwd_n;
     gen_journal *journal;
     char save_dir[512], journal_path[600], ckpt_path[600];
     int threads;
@@ -85,10 +92,28 @@ struct gd_learner {
     /* parallel scratch: one gradient slot per example */
     float *slot[GD_BATCH_MAX][GEN_FAM_COUNT];
     float slot_loss[GD_BATCH_MAX];
+    /* R3-a: create-time backing blocks. dec_block backs cur and
+     * every eps[i].d; slot_block backs every slot[i][f];
+     * grads_block backs the dream gradient accumulators
+     * grads[f]. One allocation each at gd_learner_create's
+     * declaration scope, carved by pointer arithmetic there,
+     * freed as blocks in gd_learner_free. */
+    gd_dec_t *dec_block;
+    float *slot_block;
+    float *grads_block;
+    float *grads[GEN_FAM_COUNT];
     /* Item 4B: the persistent UDEC16 state and its candidate */
     gen_u16state *state;
     gen_u16state *cand_state;
     gen_model *cm;              /* decoded candidate working storage */
+    gen_model *fcand;           /* Seam pass: the working-arithmetic
+                                 * candidate, owned by the learner on
+                                 * the same terms as cm, created in
+                                 * gd_learner_create, freed in
+                                 * gd_learner_free, reused across
+                                 * dreams (the candidate formation
+                                 * writes every parameter of every
+                                 * family before any read) */
     uint64_t sat_state;         /* counts at the cap in the live state */
     FILE *diag;
     char diag_path[600];
@@ -104,34 +129,74 @@ static double now_s(void)
 #endif
 }
 
-/* ---- static-range parallel for, zero mutexes ---- */
-typedef void (*par_fn)(void *ctx, int i);
-typedef struct { par_fn fn; void *ctx; int lo, hi; } par_part;
+/* ---- static-range parallel dispatch, zero mutexes ----
+ * Power of Ten Pass 3, Shape A: the body is selected by tag, never
+ * by function pointer. par_body_run is the only route to a body and
+ * its switch enumerates every body the dispatch can run. Each part
+ * carries its own slot index (slot == part index), assigned by
+ * par_for and never derived from the example index, so a part and
+ * its per-slot resources stay together whichever thread executes
+ * the part, including on the platform fallback paths below. */
+typedef enum { PAR_BODY_LOSS, PAR_BODY_GRAD } par_body;
+typedef struct {
+    gd_learner_t *L;
+    const gen_example *b;
+    gen_model *m;
+    par_body body;
+    gen_trace *traces;
+} par_task;
+typedef struct { par_task *task; int lo, hi, slot; } par_part;
+
+static void loss_one(par_task *task, int slot, int i);
+static void grad_one(par_task *task, int slot, int i);
+
+static void par_body_run(par_task *task, int slot, int i)
+{
+    GEN_ASSERT(task != NULL);
+    GEN_ASSERT(slot >= 0 && slot < GD_THREADS_MAX);
+    GEN_ASSERT(i >= 0);
+    switch (task->body) {
+    case PAR_BODY_LOSS: loss_one(task, slot, i); break;
+    case PAR_BODY_GRAD: grad_one(task, slot, i); break;
+    }
+}
 
 #ifdef _WIN32
-static DWORD WINAPI par_main(LPVOID p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) q->fn(q->ctx, i); return 0; }
+static DWORD WINAPI par_main(LPVOID p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) par_body_run(q->task, q->slot, i); return 0; }
 #else
-static void *par_main(void *p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) q->fn(q->ctx, i); return NULL; }
+static void *par_main(void *p) {
+    par_part *q = (par_part *)p;
+    GEN_ASSERT(p != NULL);
+    GEN_ASSERT(q->lo <= q->hi);
+    for (int i = q->lo; i < q->hi; i++) par_body_run(q->task, q->slot, i);
+    return NULL;
+}
 #endif
 
-static void par_for(int n, int threads, par_fn fn, void *ctx)
+static void par_for(int n, int threads, par_body body, par_task *task)
 {
     par_part parts[GD_THREADS_MAX];
+    GEN_ASSERT(task != NULL);
+    GEN_ASSERT(n >= 0);
     int t;
     if (threads > GD_THREADS_MAX) threads = GD_THREADS_MAX;
     if (threads > n) threads = n;
-    if (threads <= 1 || n <= 1) { for (int i = 0; i < n; i++) fn(ctx, i); return; }
+    task->body = body;
+    if (threads <= 1 || n <= 1) { for (int i = 0; i < n; i++) par_body_run(task, 0, i); return; }
     for (t = 0; t < threads; t++) {
-        parts[t].fn = fn; parts[t].ctx = ctx;
+        parts[t].task = task;
         parts[t].lo = (int)((long long)n * t / threads);
         parts[t].hi = (int)((long long)n * (t + 1) / threads);
+        parts[t].slot = t;
     }
+    GEN_ASSERT(parts[0].lo == 0);
+    GEN_ASSERT(parts[threads - 1].hi == n);
 #ifdef _WIN32
     HANDLE h[GD_THREADS_MAX];
     int started = 0;
     for (t = 1; t < threads; t++) {
         h[t] = CreateThread(NULL, 0, par_main, &parts[t], 0, NULL);
-        if (!h[t]) { for (int i = parts[t].lo; i < parts[t].hi; i++) fn(ctx, i); h[t] = NULL; }
+        if (!h[t]) { par_main(&parts[t]); h[t] = NULL; }
         started++;
     }
     (void)started;
@@ -143,8 +208,8 @@ static void par_for(int n, int threads, par_fn fn, void *ctx)
     for (t = 1; t < threads; t++) ok[t] = pthread_create(&h[t], NULL, par_main, &parts[t]) == 0;
     par_main(&parts[0]);
     for (t = 1; t < threads; t++) {
-        if (ok[t]) pthread_join(h[t], NULL);
-        else for (int i = parts[t].lo; i < parts[t].hi; i++) fn(ctx, i);
+        if (ok[t])pthread_join(h[t], NULL);
+        else par_main(&parts[t]);
     }
 #endif
 }
@@ -158,11 +223,14 @@ static void utc_now(char out[32])
 #else
     gmtime_r(&t, &g);
 #endif
+    GEN_ASSERT(out != NULL);
     strftime(out, 32, "%Y-%m-%dT%H:%M:%SZ", &g);
+    GEN_ASSERT(strlen(out) == 20);
 }
 
 static uint64_t u16_count_sat(const gen_u16state *s)
 {
+    GEN_ASSERT(s != NULL);
     uint64_t n = 0;
     for (int f = 0; f < GEN_FAM_COUNT; f++) {
         size_t cnt = gen_model_family_count(f);
@@ -176,6 +244,7 @@ static uint64_t u16_count_sat(const gen_u16state *s)
 
 static uint64_t u16_count_zero_scale(const gen_u16state *s)
 {
+    GEN_ASSERT(s != NULL);
     uint64_t n = 0;
     for (int f = 0; f < GEN_FAM_COUNT; f++) {
         int ng = gen_u16state_groups(s, f);
@@ -185,18 +254,148 @@ static uint64_t u16_count_zero_scale(const gen_u16state *s)
     return n;
 }
 
-gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed)
+/* R4-e: gd_learner_create's create-time stages, split out so
+ * the create function itself stays within the Rule 4 length.
+ * The helpers allocate nothing: every acquiring call stays at
+ * gd_learner_create's declaration scope, and a helper only
+ * receives storage create already owns. */
+/* Carve stage: assign the three create-time backing blocks to
+ * the fields they back. Pointer arithmetic only; the wiring
+ * loops allocate nothing, as they did inline. */
+static void create_carve(gd_learner_t *L, gd_dec_t *dec_block,
+                         float *slot_block, float *grads_block)
 {
-    gd_learner_t *L = (gd_learner_t *)calloc(1, sizeof(*L));
-    if (!L) return NULL;
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(dec_block != NULL);
+    GEN_ASSERT(slot_block != NULL);
+    GEN_ASSERT(grads_block != NULL);
+    L->dec_block = dec_block;
+    L->slot_block = slot_block;
+    L->grads_block = grads_block;
+    L->cur = dec_block;
+    for (int i = 0; i < GD_REPLAY_EPISODES; i++)
+        L->eps[i].d = dec_block + (size_t)(i + 1) * GD_MAX_EP_DECISIONS;
+    {
+        size_t off = 0;
+        for (int i = 0; i < GD_BATCH_MAX; i++)
+            for (int f = 0; f < GEN_FAM_COUNT; f++) {
+                L->slot[i][f] = slot_block + off;
+                off += gen_model_family_count(f);
+            }
+        off = 0;
+        for (int f = 0; f < GEN_FAM_COUNT; f++) {
+            L->grads[f] = grads_block + off;
+            off += gen_model_family_count(f);
+        }
+        GEN_ASSERT(off == gen_model_total_count());
+    }
+}
+
+/* Paths stage: name the learner's save directory and its
+ * journal, checkpoint and diagnostics paths, in the original
+ * order. */
+static void create_paths(gd_learner_t *L, const char *save_dir)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(save_dir != NULL);
     snprintf(L->save_dir, sizeof L->save_dir, "%s", save_dir);
     gd_mkdir(save_dir);
     snprintf(L->journal_path, sizeof L->journal_path, "%s/genesis-doom-journal.txt", save_dir);
     snprintf(L->ckpt_path, sizeof L->ckpt_path, "%s/genesis-doom-weights.gnck", save_dir);
     snprintf(L->diag_path, sizeof L->diag_path, "%s/u16-diagnostics.csv", save_dir);
+}
+
+/* Grid stage: quantize the seeded initialization onto the
+ * grid once, decode the state back into the working model,
+ * and count the live state's saturated counts. No allocation:
+ * the state and the model are create's own. */
+static void create_grid_init(gd_learner_t *L)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(L->state != NULL && L->m != NULL);
+    gen_u16state_init_from_model(L->state, L->m);
+    gen_u16state_decode(L->state, L->m);
+    L->sat_state = u16_count_sat(L->state);
+}
+
+/* Diagnostics stage: write the diagnostics file's header and
+ * its init row, exactly as inline. The file itself is opened
+ * by gd_learner_create; this stage only writes to it. */
+static void create_diag_header(gd_learner_t *L)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(L->diag != NULL);
+    fprintf(L->diag, "dream,outcome,loss_val_start,loss_val_cand,loss_train_start,moved_proposed,moved_applied,clamp_events,sat_candidate,sat_state,zero_scale_groups,draw_seed\n");
+    fprintf(L->diag, "0,init,0,0,0,0,0,0,0,%llu,%llu,%llu\n",
+            (unsigned long long)L->sat_state,
+            (unsigned long long)u16_count_zero_scale(L->state),
+            (unsigned long long)U16_DRAW_SEED_BASE);
+    fflush(L->diag);
+}
+
+/* Configure stage: set the config and policy, ending in the
+ * policy derivation whose result the caller checks exactly
+ * as before. No allocation. */
+static int create_configure(gd_learner_t *L)
+{
+    GEN_ASSERT(L != NULL);
+    gen_config_init(&L->cfg);
+    memset(&L->pol, 0, sizeof L->pol);
+    L->pol.freeze_config = GEN_CFG_F2;      /* nothing frozen: train all from scratch */
+    for (int f = 0; f < GEN_FAM_COUNT; f++) L->pol.lr[f] = GD_LR;
+    L->pol.eps_tol = 0.0f;
+    L->pol.grad_norm_bound = 0.0f;
+    L->pol.policy_id = "doom-nightmare-dream";
+    L->pol.external = 1;
+    return gen_policy_derive(&L->pol, &L->cfg);
+}
+
+gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed)
+{
+    gd_learner_t *L = (gd_learner_t *)calloc(1, sizeof(*L));
+    /* R3-a: the three backing blocks, allocated here at create's
+     * declaration scope. dec_block holds cur plus one decision
+     * array per replay episode; slot_block holds one per-family
+     * gradient array per example slot; grads_block holds one
+     * gradient accumulator per family. If any of the four
+     * allocations fails, create fails before anything else
+     * exists: free what was acquired (free(NULL) is a no-op) and
+     * return NULL. These replace the per-array callocs the
+     * census recorded at the old cur site and in the two loops
+     * at the end of this function, which were unchecked; the
+     * failure shape for these arrays is now the pools' shape
+     * below. The carving under the check only assigns pointers;
+     * the wiring loops allocate nothing. */
+    gd_dec_t *dec_block = (gd_dec_t *)calloc(
+        (GD_REPLAY_EPISODES + 1) * GD_MAX_EP_DECISIONS, sizeof(gd_dec_t));
+    float *slot_block = (float *)calloc(
+        (size_t)GD_BATCH_MAX * (size_t)gen_model_total_count(), sizeof(float));
+    float *grads_block = (float *)calloc(
+        (size_t)gen_model_total_count(), sizeof(float));
+    GEN_ASSERT(save_dir != NULL);
+    if (!L || !dec_block || !slot_block || !grads_block) {
+        free(dec_block); free(slot_block); free(grads_block); free(L);
+        return NULL;
+    }
+    create_carve(L, dec_block, slot_block, grads_block);
+    create_paths(L, save_dir);
     L->threads = threads < 1 ? 1 : threads;
     L->m = gen_model_create();
-    if (!L->m) { free(L); return NULL; }
+    if (!L->m) { free(L->dec_block); free(L->slot_block); free(L->grads_block); free(L); return NULL; }
+    /* Pass 3, P1: one trace pool per learner, one call at this
+     * declaration scope, sized to the dispatch's slot count. If it
+     * fails, create fails as it does for gen_model_create above:
+     * free what exists, return NULL. */
+    L->slot_trace_n = L->threads > GD_THREADS_MAX ? GD_THREADS_MAX : L->threads;
+    if (L->slot_trace_n < 1) L->slot_trace_n = 1;
+    L->slot_trace = gen_trace_pool_create(L->slot_trace_n);
+    if (!L->slot_trace) { gen_model_free(L->m); free(L->dec_block); free(L->slot_block); free(L->grads_block); free(L); return NULL; }
+    /* Pass 4, FU-2: one backward workspace pool per learner,
+     * beside the trace pool, same sizing and the same failure
+     * shape: free what exists, return NULL. */
+    L->slot_bwd_n = L->slot_trace_n;
+    L->slot_bwd = gen_bwd_ws_pool_create(L->slot_bwd_n);
+    if (!L->slot_bwd) { gen_trace_pool_free(L->slot_trace); gen_model_free(L->m); free(L->dec_block); free(L->slot_block); free(L->grads_block); free(L); return NULL; }
     gen_rng_seed(&L->rng, seed);
     gen_model_init(L->m, &L->rng);          /* from scratch, fp32 scratch */
     /* Item 4B: the seeded initialization is quantized onto the grid
@@ -206,43 +405,29 @@ gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed
     L->state = gen_u16state_create();
     L->cand_state = gen_u16state_create();
     L->cm = gen_model_create();
-    if (!L->state || !L->cand_state || !L->cm) {
+    /* Seam pass: the working candidate joins the Item 4B
+     * working storage here, on the same terms as cm. */
+    L->fcand = gen_model_create();
+    if (!L->state || !L->cand_state || !L->cm || !L->fcand) {
+        gen_model_free(L->fcand);
         gen_u16state_free(L->state);
         gen_u16state_free(L->cand_state);
         gen_model_free(L->cm);
         gen_model_free(L->m);
+        free(L->dec_block); free(L->slot_block); free(L->grads_block);
         free(L);
         return NULL;
     }
-    gen_u16state_init_from_model(L->state, L->m);
-    gen_u16state_decode(L->state, L->m);
-    L->sat_state = u16_count_sat(L->state);
+    create_grid_init(L);
     L->diag = fopen(L->diag_path, "w");
-    if (L->diag) {
-        fprintf(L->diag, "dream,outcome,loss_val_start,loss_val_cand,loss_train_start,moved_proposed,moved_applied,clamp_events,sat_candidate,sat_state,zero_scale_groups,draw_seed\n");
-        fprintf(L->diag, "0,init,0,0,0,0,0,0,0,%llu,%llu,%llu\n",
-                (unsigned long long)L->sat_state,
-                (unsigned long long)u16_count_zero_scale(L->state),
-                (unsigned long long)U16_DRAW_SEED_BASE);
-        fflush(L->diag);
-    }
-    gen_config_init(&L->cfg);
-    memset(&L->pol, 0, sizeof L->pol);
-    L->pol.freeze_config = GEN_CFG_F2;      /* nothing frozen: train all from scratch */
-    for (int f = 0; f < GEN_FAM_COUNT; f++) L->pol.lr[f] = GD_LR;
-    L->pol.eps_tol = 0.0f;
-    L->pol.grad_norm_bound = 0.0f;
-    L->pol.policy_id = "doom-nightmare-dream";
-    L->pol.external = 1;
-    gen_policy_derive(&L->pol, &L->cfg);
+    if (L->diag) create_diag_header(L);
+    if (create_configure(L) != 0) { gd_learner_free(L); return NULL; }
     L->trace = gen_trace_create();
     L->journal = gen_journal_open(L->journal_path);
-    L->cur = (gd_dec_t *)calloc(GD_MAX_EP_DECISIONS, sizeof(gd_dec_t));
-    for (int i = 0; i < GD_REPLAY_EPISODES; i++)
-        L->eps[i].d = (gd_dec_t *)calloc(GD_MAX_EP_DECISIONS, sizeof(gd_dec_t));
-    for (int i = 0; i < GD_BATCH_MAX; i++)
-        for (int f = 0; f < GEN_FAM_COUNT; f++)
-            L->slot[i][f] = (float *)calloc(gen_model_family_count(f), sizeof(float));
+    /* R3-a: cur, the episode arrays, and the gradient slots were
+     * carved from the create-time blocks at the head of this
+     * function; there are no per-array allocations left here. */
+    GEN_ASSERT(L->state != NULL && L->cand_state != NULL && L->cm != NULL && L->fcand != NULL);
     L->last_outcome = "-";
     return L;
 }
@@ -255,18 +440,28 @@ void gd_learner_free(gd_learner_t *L)
     gen_u16state_free(L->state);
     gen_u16state_free(L->cand_state);
     gen_model_free(L->cm);
+    gen_model_free(L->fcand);
     gen_model_free(L->m);
     gen_trace_free(L->trace);
-    free(L->cur);
-    for (int i = 0; i < GD_REPLAY_EPISODES; i++) free(L->eps[i].d);
-    for (int i = 0; i < GD_BATCH_MAX; i++)
-        for (int f = 0; f < GEN_FAM_COUNT; f++) free(L->slot[i][f]);
+    gen_trace_pool_free(L->slot_trace);
+    gen_bwd_ws_pool_free(L->slot_bwd);
+    /* R3-a: cur, the episode arrays, the gradient slots, and the
+     * dream accumulators are carvings of the three create-time
+     * blocks, not separate allocations; the blocks are what is
+     * freed. */
+    free(L->dec_block);
+    free(L->slot_block);
+    free(L->grads_block);
     free(L);
 }
 
 static void make_example(const gd_dec_t *d, gen_example *ex)
 {
+    GEN_ASSERT(d != NULL);
+    GEN_ASSERT(ex != NULL);
+    GEN_ASSERT(d->action >= 0 && d->action < GD_NACTIONS);
     ex->x = d->tok; ex->T = GD_TOKENS; ex->xL = d->tok; ex->xR = d->tokR; ex->target = d->action;
+    GEN_ASSERT(ex->T == GD_TOKENS && ex->target == d->action);
 }
 
 /* ---- affect: numeric indices -> a distribution over the 34 PCHIE categories ---- */
@@ -276,6 +471,8 @@ static const int CAT_NEU[] = {8, 9, 10, 22};                     /* Boredom Calm
 
 static void fill_affect(gd_learner_t *L, gd_status_t *st)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(st != NULL);
     double lp[34]; uint32_t ids[34];
     double w[34]; double z = 0.0, mass;
     float v = 2.0f * st->idx_reward - 1.0f;          /* reward valence -1..1 */
@@ -310,12 +507,17 @@ static void fill_affect(gd_learner_t *L, gd_status_t *st)
     else if (v > 0.25f && conf > 0.3f) st->affect = "ENGAGED";
     else if (st->stability > 0.6f) st->affect = "STEADY";
     else st->affect = "UNCERTAIN";
+    GEN_ASSERT(st->affect != NULL);
 }
 
 static float clampf(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
 int gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *st, int explore)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(tok != NULL);
+    GEN_ASSERT(st != NULL);
+    GEN_ASSERT(L->m != NULL && L->trace != NULL);
     gd_dec_t d; gen_example ex; gen_forward_result res;
     float mx = -1e30f, sum = 0.f;
     int best = 0;
@@ -323,7 +525,13 @@ int gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *s
     for (int i = 0; i < GD_TOKENS; i++) d.tokR[i] = tok[GD_TOKENS - 1 - i];
     d.action = 0;
     make_example(&d, &ex);
-    gen_forward(L->m, &L->cfg, &ex, &res, NULL, NULL, NULL);
+    /* R3-a: the caller-owned form over L->trace, the trace this
+     * function already owns; the owning gen_forward created and
+     * freed a trace on every decision. gen_forward_into fills
+     * the trace through gen_trace_forward, and the call below
+     * rewrites L->trace exactly as it did before this pass, so
+     * the trace the hemisphere agreement reads is unchanged. */
+    gen_forward_into(L->m, &L->cfg, &ex, &res, NULL, NULL, NULL, L->trace);
     gen_trace_forward(L->m, &L->cfg, &ex, L->trace);
     for (int a = 0; a < GD_NACTIONS; a++) if (res.logits[a] > mx) mx = res.logits[a];
     for (int a = 0; a < GD_NACTIONS; a++) { st->probs[a] = expf(res.logits[a] - mx); sum += st->probs[a]; }
@@ -354,11 +562,15 @@ int gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *s
     st->idx_agree = clampf(0.5f + 0.5f * st->hemi_agree);
     st->step = L->steps;
     L->steps++;
+    GEN_ASSERT(st->action >= 0 && st->action < GD_NACTIONS);
     return st->action;
 }
 
 void gd_learner_record(gd_learner_t *L, const int32_t tok[GD_TOKENS], int action, float reward)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(tok != NULL);
+    GEN_ASSERT(action >= 0 && action < GD_NACTIONS);
     if (L->cur_n >= GD_MAX_EP_DECISIONS) return;
     gd_dec_t *d = &L->cur[L->cur_n++];
     memcpy(d->tok, tok, sizeof d->tok);
@@ -369,34 +581,160 @@ void gd_learner_record(gd_learner_t *L, const int32_t tok[GD_TOKENS], int action
 
 static void push_hist(float *h, int *n, float v)
 {
+    GEN_ASSERT(h != NULL);
+    GEN_ASSERT(n != NULL);
+    GEN_ASSERT(*n >= 0 && *n <= 64);
     if (*n < 64) h[(*n)++] = v;
     else { memmove(h, h + 1, 63 * sizeof(float)); h[63] = v; }
 }
 
 /* ---- threaded batch gradient ---- */
-typedef struct { gd_learner_t *L; const gen_example *b; } grad_ctx;
-static void grad_one(void *c, int i)
+static void grad_one(par_task *g, int slot, int i)
 {
-    grad_ctx *g = (grad_ctx *)c;
+    GEN_ASSERT(g != NULL);
+    GEN_ASSERT(g->L != NULL);
+    GEN_ASSERT(slot >= 0 && slot < GD_THREADS_MAX);
+    GEN_ASSERT(i >= 0 && i < GD_BATCH_MAX);
     gd_learner_t *L = g->L;
-    L->slot_loss[i] = gen_batch_grad(L->m, &L->cfg, &g->b[i], 1, L->slot[i]);
+    /* Pass 4, FU-2: the slot's caller-owned backward workspace,
+     * pooled in gd_learner_create; the per-example call below
+     * allocates nothing. */
+    L->slot_loss[i] = gen_batch_grad_into(L->m, &L->cfg, &g->b[i], 1,
+                                          L->slot[i],
+                                          L->slot_bwd + slot);
 }
-typedef struct { gd_learner_t *L; const gen_example *b; gen_model *m; } loss_ctx;
-static void loss_one(void *c, int i)
+static void loss_one(par_task *g, int slot, int i)
 {
-    loss_ctx *g = (loss_ctx *)c;
+    GEN_ASSERT(g != NULL);
+    GEN_ASSERT(g->traces != NULL);
+    GEN_ASSERT(slot >= 0 && slot < GD_THREADS_MAX);
+    GEN_ASSERT(i >= 0 && i < GD_BATCH_MAX);
     gen_forward_result r;
-    gen_forward(g->m, &g->L->cfg, &g->b[i], &r, NULL, NULL, NULL);
+    gen_forward_into(g->m, &g->L->cfg, &g->b[i], &r, NULL, NULL, NULL,
+                     g->traces + slot);
     g->L->slot_loss[i] = r.loss;
 }
 
 static float threaded_batch_loss(gd_learner_t *L, gen_model *m, const gen_example *b, int n)
 {
-    loss_ctx g = {L, b, m};
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(m != NULL);
+    GEN_ASSERT(b != NULL);
+    GEN_ASSERT(n >= 1);
+    GEN_ASSERT(L->slot_trace != NULL);
+    par_task g = {L, b, m, PAR_BODY_LOSS, L->slot_trace};
     double s = 0;
-    par_for(n, L->threads, loss_one, &g);
+    par_for(n, L->threads, PAR_BODY_LOSS, &g);
     for (int i = 0; i < n; i++) s += L->slot_loss[i];
     return (float)(s / n);
+}
+
+/* R4-e: run_dream's separable phases, split out so the dream
+ * function itself stays within the Rule 4 length. The dispatch
+ * and reduction phase is not among them: it stays whole inside
+ * run_dream, in its original order, with no per-range or
+ * per-stage partial sums anywhere in the new structure. The
+ * helpers allocate nothing and reorder no floating point
+ * operation; each runs at exactly the point its code ran
+ * inline. */
+/* Candidate phase: form the SGD candidate in the working
+ * arithmetic, quantize it onto the grid under this arm's rule
+ * (the single rounding point of the transaction), decode the
+ * candidate state, and digest both candidate forms. */
+static void dream_quantize(gd_learner_t *L, float *grads[GEN_FAM_COUNT],
+                           uint64_t seed, char candd[65], char dec_cand[65],
+                           gen_u16_diag *diag)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(grads != NULL);
+    GEN_ASSERT(diag != NULL);
+    GEN_ASSERT(L->fcand != NULL && L->state != NULL && L->cm != NULL);
+    gen_opt opt;
+    gen_model *fcand;
+    gen_opt_init(&opt, L->pol.trainable, L->pol.lr);
+    /* Seam pass: the learner-owned working candidate, reused
+     * across dreams; the candidate formation below writes
+     * every element of every family, and the quantization
+     * reads it only after that write. It is freed in
+     * gd_learner_free, not here. */
+    fcand = L->fcand;
+    gen_opt_candidate(L->m, &opt, grads, fcand);
+    /* The single rounding point of the transaction: the working
+     * candidate is quantized onto the grid under this arm's rule. */
+    gen_u16state_apply_update(L->state, fcand,
+                              U16_ARM_STOCH ? GEN_U16_STOCH : GEN_U16_RNE,
+                              seed, L->cand_state, diag);
+    gen_u16state_decode(L->cand_state, L->cm);
+    gen_u16state_digest(L->cand_state, candd);
+    gen_model_digest(L->cm, -1, dec_cand);
+    GEN_ASSERT(strlen(candd) == 64 && strlen(dec_cand) == 64);
+}
+
+/* Journal phase: append the dream's record to the journal,
+ * with the same fields in the same order as inline. */
+static void dream_journal(gd_learner_t *L, const char *txn, const char *when,
+                          const char *startd, const char *candd,
+                          const char *dec_start, const char *dec_cand,
+                          float vstart, float vpost, float tloss,
+                          int ntr, int nva, int accepted,
+                          const gen_u16_diag *diag, uint64_t seed)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(txn != NULL);
+    GEN_ASSERT(when != NULL);
+    GEN_ASSERT(startd != NULL);
+    GEN_ASSERT(candd != NULL);
+    GEN_ASSERT(dec_start != NULL && dec_cand != NULL);
+    GEN_ASSERT(diag != NULL);
+    gen_journal_record rec;
+    char lpre[32], lpost[32], notes[2048];
+    snprintf(lpre, sizeof lpre, "%.6f", (double)vstart);
+    snprintf(lpost, sizeof lpost, "%.6f", (double)vpost);
+    snprintf(notes, sizeof notes,
+             "freeze=F%d;adapter_trainable=%d;start=%s;"
+             "accept_rule=L_val(cand)<=L_val(start)+eps_tol;"
+             "loss_val_start=%.6f;loss_val_cand=%.6f;eps_tol=%.6g;loss_train_start=%.6f;"
+             "doom_dream;threads=%d;train_n=%d;val_n=%d;"
+             "u16_arm=%s;u16_scales=frozen-at-init;u16_draw_seed=%llu;u16_draw_version=1;"
+             "dec_start=%s;dec_cand=%s;moved=%llu;clamp=%llu;sat_cand=%llu",
+             L->pol.freeze_config, L->cfg.adapter_trainable_in_f1, startd,
+             (double)vstart, (double)vpost, (double)L->pol.eps_tol, (double)tloss,
+             L->threads, ntr, nva,
+             U16_ARM_STOCH ? "S" : "R",
+             (unsigned long long)seed, dec_start, dec_cand,
+             (unsigned long long)diag->proposed_moved,
+             (unsigned long long)diag->clamp_events,
+             (unsigned long long)diag->sat_candidate);
+    memset(&rec, 0, sizeof rec);
+    rec.txn = txn; rec.when = when; rec.kind = "learn"; rec.policy = L->pol.policy_id;
+    rec.grader = "acceptance-rule"; rec.batch = "doom-nightmare-replay"; rec.start = startd;
+    rec.candidate = candd; rec.update = "fams=LRCWAM;opt=sgd;grid=udec16"; rec.loss_pre = lpre; rec.loss_post = lpost;
+    rec.shift = "-"; rec.gates = "threaded-batch"; rec.outcome = accepted ? "accepted" : "rolled-back";
+    rec.notes = notes;
+    gen_journal_append(L->journal, &rec);
+}
+
+/* Diagnostics phase: append the dream's row to the
+ * diagnostics file, with the same fields in the same order
+ * as inline. */
+static void dream_diag_write(gd_learner_t *L, int accepted,
+                             float vstart, float vpost, float tloss,
+                             const gen_u16_diag *diag, uint64_t seed)
+{
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(diag != NULL);
+    GEN_ASSERT(L->diag != NULL);
+    fprintf(L->diag, "%d,%s,%.6f,%.6f,%.6f,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",
+            L->dreams, accepted ? "KEEP" : "ROLLBACK",
+            (double)vstart, (double)vpost, (double)tloss,
+            (unsigned long long)diag->proposed_moved,
+            (unsigned long long)(accepted ? diag->proposed_moved : 0),
+            (unsigned long long)diag->clamp_events,
+            (unsigned long long)diag->sat_candidate,
+            (unsigned long long)L->sat_state,
+            (unsigned long long)diag->zero_scale_groups,
+            (unsigned long long)seed);
+    fflush(L->diag);
 }
 
 /* One dream = one learn transaction, on the grid. The gradient and
@@ -406,9 +744,13 @@ static float threaded_batch_loss(gd_learner_t *L, gen_model *m, const gen_exampl
  * KEEP, 0 ROLLBACK, -1 ABORT. */
 static int run_dream(gd_learner_t *L, const gen_example *tr, int ntr, const gen_example *va, int nva)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(tr != NULL);
+    GEN_ASSERT(va != NULL);
+    GEN_ASSERT(ntr >= 1 && ntr <= GD_BATCH_MAX);
+    GEN_ASSERT(nva >= 1 && nva <= GD_BATCH_MAX);
     char txn[48], when[32], startd[65], candd[65], dec_start[65], dec_cand[65];
     float *grads[GEN_FAM_COUNT];
-    gen_model *fcand;
     float vstart, vpost, tloss = 0;
     int accepted;
     gen_u16_diag diag;
@@ -419,10 +761,22 @@ static int run_dream(gd_learner_t *L, const gen_example *tr, int ntr, const gen_
     utc_now(when);
     gen_u16state_digest(L->state, startd);
     gen_model_digest(L->m, -1, dec_start);
-    for (int f = 0; f < GEN_FAM_COUNT; f++) grads[f] = (float *)calloc(gen_model_family_count(f), sizeof(float));
+    /* R3-a: the accumulators are the learner-owned arrays carved
+     * from grads_block in gd_learner_create. The per-dream
+     * callocs that stood here (unchecked; the gcc -fanalyzer
+     * true null-dereference findings of Pass R10) are gone. The
+     * memsets supply the zeroing the callocs provided, at the
+     * same point in the dream, before the same accumulation in
+     * the same order; the arrays are touched only by this
+     * thread (the dispatch writes the per-example slots, the
+     * accumulation and averaging below run after the join). */
+    for (int f = 0; f < GEN_FAM_COUNT; f++) {
+        grads[f] = L->grads[f];
+        memset(grads[f], 0, gen_model_family_count(f) * sizeof(float));
+    }
     {
-        grad_ctx g = {L, tr};
-        par_for(ntr, L->threads, grad_one, &g);
+        par_task g = {L, tr, NULL, PAR_BODY_GRAD, L->slot_trace};
+        par_for(ntr, L->threads, PAR_BODY_GRAD, &g);
         for (int i = 0; i < ntr; i++) {
             tloss += L->slot_loss[i];
             for (int f = 0; f < GEN_FAM_COUNT; f++) {
@@ -436,52 +790,11 @@ static int run_dream(gd_learner_t *L, const gen_example *tr, int ntr, const gen_
         }
         tloss /= (float)ntr;
     }
-    {
-        gen_opt opt;
-        gen_opt_init(&opt, L->pol.trainable, L->pol.lr);
-        fcand = gen_model_create();
-        gen_opt_candidate(L->m, &opt, grads, fcand);
-    }
-    /* The single rounding point of the transaction: the working
-     * candidate is quantized onto the grid under this arm's rule. */
-    gen_u16state_apply_update(L->state, fcand,
-                              U16_ARM_STOCH ? GEN_U16_STOCH : GEN_U16_RNE,
-                              seed, L->cand_state, &diag);
-    gen_model_free(fcand);
-    gen_u16state_decode(L->cand_state, L->cm);
-    gen_u16state_digest(L->cand_state, candd);
-    gen_model_digest(L->cm, -1, dec_cand);
+    dream_quantize(L, grads, seed, candd, dec_cand, &diag);
     vstart = threaded_batch_loss(L, L->m, va, nva);
     vpost = threaded_batch_loss(L, L->cm, va, nva);
     accepted = isfinite(vstart) && isfinite(vpost) && vpost <= vstart + L->pol.eps_tol;
-    if (L->journal) {
-        gen_journal_record rec;
-        char lpre[32], lpost[32], notes[2048];
-        snprintf(lpre, sizeof lpre, "%.6f", (double)vstart);
-        snprintf(lpost, sizeof lpost, "%.6f", (double)vpost);
-        snprintf(notes, sizeof notes,
-                 "freeze=F%d;adapter_trainable=%d;start=%s;"
-                 "accept_rule=L_val(cand)<=L_val(start)+eps_tol;"
-                 "loss_val_start=%.6f;loss_val_cand=%.6f;eps_tol=%.6g;loss_train_start=%.6f;"
-                 "doom_dream;threads=%d;train_n=%d;val_n=%d;"
-                 "u16_arm=%s;u16_scales=frozen-at-init;u16_draw_seed=%llu;u16_draw_version=1;"
-                 "dec_start=%s;dec_cand=%s;moved=%llu;clamp=%llu;sat_cand=%llu",
-                 L->pol.freeze_config, L->cfg.adapter_trainable_in_f1, startd,
-                 (double)vstart, (double)vpost, (double)L->pol.eps_tol, (double)tloss,
-                 L->threads, ntr, nva,
-                 U16_ARM_STOCH ? "S" : "R",
-                 (unsigned long long)seed, dec_start, dec_cand,
-                 (unsigned long long)diag.proposed_moved,
-                 (unsigned long long)diag.clamp_events,
-                 (unsigned long long)diag.sat_candidate);
-        memset(&rec, 0, sizeof rec);
-        rec.txn = txn; rec.when = when; rec.kind = "learn"; rec.policy = L->pol.policy_id;
-        rec.grader = "acceptance-rule"; rec.batch = "doom-nightmare-replay"; rec.start = startd;
-        rec.candidate = candd; rec.update = "fams=LRCWAM;opt=sgd;grid=udec16"; rec.loss_pre = lpre; rec.loss_post = lpost;
-        rec.shift = "-"; rec.gates = "threaded-batch"; rec.outcome = accepted ? "accepted" : "rolled-back";
-        rec.notes = notes;
-        gen_journal_append(L->journal, &rec);
-    }
+    if (L->journal) dream_journal(L, txn, when, startd, candd, dec_start, dec_cand, vstart, vpost, tloss, ntr, nva, accepted, &diag, seed);
     L->last_pre = vstart; L->last_post = vpost;
     if (accepted) {
         gen_u16state_copy(L->state, L->cand_state);
@@ -490,28 +803,19 @@ static int run_dream(gd_learner_t *L, const gen_example *tr, int ntr, const gen_
             memcpy(gen_model_params(L->m, f), gen_model_params_const(L->cm, f), gen_model_family_count(f) * sizeof(float));
         L->keeps++; L->last_outcome = "KEEP";
     } else { L->rollbacks++; L->last_outcome = "ROLLBACK"; }
-    if (L->diag) {
-        fprintf(L->diag, "%d,%s,%.6f,%.6f,%.6f,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",
-                L->dreams, accepted ? "KEEP" : "ROLLBACK",
-                (double)vstart, (double)vpost, (double)tloss,
-                (unsigned long long)diag.proposed_moved,
-                (unsigned long long)(accepted ? diag.proposed_moved : 0),
-                (unsigned long long)diag.clamp_events,
-                (unsigned long long)diag.sat_candidate,
-                (unsigned long long)L->sat_state,
-                (unsigned long long)diag.zero_scale_groups,
-                (unsigned long long)seed);
-        fflush(L->diag);
-    }
-    for (int f = 0; f < GEN_FAM_COUNT; f++) free(grads[f]);
+    if (L->diag) dream_diag_write(L, accepted, vstart, vpost, tloss, &diag, seed);
     return accepted;
 }
 
 void gd_learner_dream(gd_learner_t *L, gd_status_t *st, float episode_reward)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(st != NULL);
+    GEN_ASSERT(L->ep_head >= 0 && L->ep_head < GD_REPLAY_EPISODES);
     gd_ep_t *e = &L->eps[L->ep_head];
     double t0 = now_s();
     int n = L->cur_n;
+    GEN_ASSERT(n >= 0 && n <= GD_MAX_EP_DECISIONS);
     /* discounted returns */
     float g = 0;
     for (int i = n - 1; i >= 0; i--) { g = L->cur[i].ret + GD_GAMMA * g; L->cur[i].ret = g; }
@@ -555,12 +859,15 @@ void gd_learner_dream(gd_learner_t *L, gd_status_t *st, float episode_reward)
     /* The per-dream checkpoint is the native state itself, written
      * in the GNCK2 layout under the incumbent's checkpoint filename
      * (readers dispatch on the magic). No fp32 form is saved. */
-    gen_u16state_save(L->state, NULL, 0, L->ckpt_path);
+    if (gen_u16state_save(L->state, NULL, 0, L->ckpt_path) != 0)
+        fprintf(stderr, "gd_learner_train: checkpoint save failed: %s\n", L->ckpt_path);
     gd_learner_status(L, st);
 }
 
 void gd_learner_status(gd_learner_t *L, gd_status_t *st)
 {
+    GEN_ASSERT(L != NULL);
+    GEN_ASSERT(st != NULL);
     st->dreams = L->dreams; st->keeps = L->keeps; st->rollbacks = L->rollbacks; st->aborts = L->aborts;
     st->last_loss_pre = L->last_pre; st->last_loss_post = L->last_post;
     memcpy(st->loss_hist, L->loss_hist, sizeof L->loss_hist); st->loss_hist_n = L->loss_n;
@@ -569,6 +876,7 @@ void gd_learner_status(gd_learner_t *L, gd_status_t *st)
     st->params = gen_model_total_count();
     if (L->journal) gen_journal_head(L->journal, st->journal_head);
     gen_model_digest(L->m, -1, st->weights_digest);
+    GEN_ASSERT(strlen(st->weights_digest) == 64);
     /* reward index: recent episode reward vs best so far */
     {
         float best = -1e30f, recent = 0;
@@ -580,6 +888,15 @@ void gd_learner_status(gd_learner_t *L, gd_status_t *st)
     fill_affect(L, st);
 }
 
-int gd_learner_verify_journal(gd_learner_t *L) { return gen_journal_verify_file(L->journal_path); }
-const char *gd_learner_journal_path(gd_learner_t *L) { return L->journal_path; }
-double gd_learner_train_seconds(gd_learner_t *L) { return L->train_secs; }
+int gd_learner_verify_journal(gd_learner_t *L) {
+    GEN_ASSERT(L != NULL);
+    return gen_journal_verify_file(L->journal_path);
+}
+const char *gd_learner_journal_path(gd_learner_t *L) {
+    GEN_ASSERT(L != NULL);
+    return L->journal_path;
+}
+double gd_learner_train_seconds(gd_learner_t *L) {
+    GEN_ASSERT(L != NULL);
+    return L->train_secs;
+}

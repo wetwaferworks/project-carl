@@ -4,6 +4,7 @@
  *        --max-tics N (per episode cap) --fast (no real-time pacing)
  *        --preview FILE.png (write one composite frame and exit) --preview-at N */
 #include "genesis_doom.h"
+#include "genesis/gen_genesis.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,32 +46,45 @@ static void sleep_ms(int ms) { Sleep((DWORD)ms); }
 /* ---- PNG writer (stored deflate, no deps) ---- */
 static uint32_t crc_upd(uint32_t c, const uint8_t *b, size_t n)
 {
+    GEN_ASSERT(b != NULL || n == 0);
     for (size_t i = 0; i < n; i++) {
         c ^= b[i];
         for (int k = 0; k < 8; k++) c = (c & 1u) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
     }
     return c;
 }
-static void be32(uint8_t *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
-static void chunk(FILE *f, const char *t, const uint8_t *d, uint32_t n)
+static void be32(uint8_t *p, uint32_t v)
 {
+    GEN_ASSERT(p != NULL);
+    p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v;
+}
+static int chunk(FILE *f, const char *t, const uint8_t *d, uint32_t n)
+{
+    GEN_ASSERT(f != NULL && t != NULL);
+    GEN_ASSERT(d != NULL || n == 0);
     uint8_t h[8], c[4];
-    be32(h, n); memcpy(h + 4, t, 4); fwrite(h, 1, 8, f);
-    if (n) fwrite(d, 1, n, f);
+    be32(h, n); memcpy(h + 4, t, 4);
+    int ok = fwrite(h, 1, 8, f) == 8;
+    if (ok && n) ok = fwrite(d, 1, n, f) == n;
     uint32_t crc = crc_upd(0xFFFFFFFFu, (const uint8_t *)t, 4);
     if (n) crc = crc_upd(crc, d, n);
-    be32(c, crc ^ 0xFFFFFFFFu); fwrite(c, 1, 4, f);
+    be32(c, crc ^ 0xFFFFFFFFu);
+    if (ok) ok = fwrite(c, 1, 4, f) == 4;
+    return ok ? 0 : -1;
 }
 static int write_png(const char *path, const uint32_t *fb, int w, int h)
 {
+    GEN_ASSERT(path != NULL && fb != NULL);
+    GEN_ASSERT(w > 0 && h > 0);
     FILE *f = fopen(path, "wb");
     if (!f) return -1;
     static const uint8_t sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
-    fwrite(sig, 1, 8, f);
+    int ok = fwrite(sig, 1, 8, f) == 8;
     uint8_t ih[13] = {0}; be32(ih, (uint32_t)w); be32(ih + 4, (uint32_t)h); ih[8] = 8; ih[9] = 2;
-    chunk(f, "IHDR", ih, 13);
+    if (ok) ok = chunk(f, "IHDR", ih, 13) == 0;
     size_t rb = (size_t)w * 3 + 1, rl = rb * (size_t)h;
     uint8_t *raw = malloc(rl);
+    if (!raw) { fclose(f); return -1; }
     for (int y = 0; y < h; y++) {
         raw[(size_t)y * rb] = 0;
         for (int x = 0; x < w; x++) {
@@ -83,17 +97,23 @@ static int write_png(const char *path, const uint32_t *fb, int w, int h)
     for (size_t i = 0; i < rl; i++) { s1 = (s1 + raw[i]) % 65521u; s2 = (s2 + s1) % 65521u; }
     size_t nb = (rl + 65534u) / 65535u, zl = 2 + rl + nb * 5 + 4, zp = 0, rp = 0;
     uint8_t *z = malloc(zl);
+    if (!z) { free(raw); fclose(f); return -1; }
     z[zp++] = 0x78; z[zp++] = 0x01;
     while (rp < rl) {
+        GEN_ASSERT(rp <= rl && zp <= zl);
         size_t n = rl - rp; if (n > 65535u) n = 65535u;
         z[zp++] = (rp + n >= rl); z[zp++] = n & 255; z[zp++] = (n >> 8) & 255;
         z[zp++] = ~n & 255; z[zp++] = (~n >> 8) & 255;
         memcpy(z + zp, raw + rp, n); zp += n; rp += n;
     }
+    GEN_ASSERT(rp == rl);
     be32(z + zp, (s2 << 16) | s1); zp += 4;
-    chunk(f, "IDAT", z, (uint32_t)zp);
-    chunk(f, "IEND", NULL, 0);
-    free(raw); free(z); fclose(f);
+    GEN_ASSERT(zp == zl);
+    if (ok) ok = chunk(f, "IDAT", z, (uint32_t)zp) == 0;
+    if (ok) ok = chunk(f, "IEND", NULL, 0) == 0;
+    free(raw); free(z);
+    int cres = fclose(f);
+    if (!ok || cres != 0) return -1;
     return 0;
 }
 
@@ -120,16 +140,20 @@ extern int gd_doom_player_xy(int *x, int *y);
 
 static void sim_start_episode(gd_sim *S)
 {
+    GEN_ASSERT(S != NULL);
     gd_doom_reset((uint32_t)S->episode);
     S->surv = 0; S->since_decision = 0; S->ep_reward = 0; S->have_prev = 0;
     S->action = GD_WAIT;
+    GEN_ASSERT(S->action == GD_WAIT && S->surv == 0);
 }
 
 static void sim_end_episode(gd_sim *S, const char *why)
 {
+    GEN_ASSERT(S != NULL && why != NULL && S->L != NULL);
     S->finished++;
     if (S->n_eps < 4096) S->ep_rewards[S->n_eps] = S->ep_reward;
     S->n_eps++;
+    GEN_ASSERT(S->finished == S->n_eps);
     gd_learner_dream(S->L, &S->st, S->ep_reward);
     gd_doom_state_t d; gd_doom_state(&d);
     printf("episode %d: %s after %d tics, kills %d/%d, health %d, reward %.2f | dream %d %s, val %.4f -> %.4f, keep %d rollback %d\n",
@@ -139,17 +163,21 @@ static void sim_end_episode(gd_sim *S, const char *why)
     S->episode++;
     if (S->a.episodes > 0 && S->finished >= S->a.episodes) { S->done_all = 1; return; }
     sim_start_episode(S);
+    GEN_ASSERT(S->action == GD_WAIT);
 }
 
 /* advance one Doom tic; returns 0 normally */
 static void sim_tic(gd_sim *S)
 {
     gd_doom_state_t d;
+    GEN_ASSERT(S != NULL);
     if (S->done_all) return;
+    GEN_ASSERT(S->episode >= 1);
     if (S->since_decision == 0) {
         gd_tokens_from_frame(gd_doom_pixels(), gd_doom_palette(), S->tok);
         memcpy(S->last_tok, S->tok, sizeof S->tok);
         S->action = gd_learner_act(S->L, S->tok, &S->st, 1);
+        GEN_ASSERT(S->action >= 0 && S->action < GD_NACTIONS);
     }
     gd_doom_tic(gd_action_pad(S->action));
     S->surv++; S->total_tics++;
@@ -190,6 +218,9 @@ static void sim_tic(gd_sim *S)
 
 static void compose(gd_sim *S, gd_canvas_t *c, int scale)
 {
+    GEN_ASSERT(S != NULL && c != NULL);
+    GEN_ASSERT(S->L != NULL);
+    GEN_ASSERT(scale == 1 || scale == 2);
     int dw = GD_VIEW_W * scale, dh = GD_VIEW_H * scale;
     gd_render_doom_pane(c, dw, dh);
     gd_learner_status(S->L, &S->st);
@@ -198,6 +229,7 @@ static void compose(gd_sim *S, gd_canvas_t *c, int scale)
 
 static void parse(int argc, char **argv, gd_args *a)
 {
+    GEN_ASSERT(a != NULL && argv != NULL && argc >= 1);
     memset(a, 0, sizeof *a);
     a->wad = "freedoom1.wad"; a->save_dir = "runs";
     a->skill = 1; a->episodes = 10; a->scale = 1; a->tpa = 4; a->max_tics = 2100; a->preview_at = 400;
@@ -229,6 +261,10 @@ static void parse(int argc, char **argv, gd_args *a)
     if (a->threads < 1) a->threads = 1;
     if (a->threads > GD_THREADS_MAX) a->threads = GD_THREADS_MAX;
     if (a->tpa < 1) a->tpa = 1;
+    GEN_ASSERT(a->skill >= 1 && a->skill <= 5);
+    GEN_ASSERT(a->scale == 1 || a->scale == 2);
+    GEN_ASSERT(a->threads >= 1 && a->threads <= GD_THREADS_MAX);
+    GEN_ASSERT(a->wad != NULL && a->save_dir != NULL);
     if (a->preview) a->headless = 1;
 #ifndef _WIN32
     a->headless = 1; /* Linux build is headless (preview writes a PNG) */
@@ -237,6 +273,8 @@ static void parse(int argc, char **argv, gd_args *a)
 
 static int sim_init(gd_sim *S, gd_args *a)
 {
+    GEN_ASSERT(S != NULL && a != NULL);
+    GEN_ASSERT(a->wad != NULL && a->save_dir != NULL);
     memset(S, 0, sizeof *S);
     S->a = *a;
     if (gd_doom_open(a->wad, a->skill) != 0) return -1;
@@ -248,13 +286,16 @@ static int sim_init(gd_sim *S, gd_args *a)
     sim_start_episode(S);
     printf("Genesis Doom: wad %s, skill %d (%s), threads %d, episodes %d, Genesis params %lu\n",
            a->wad, a->skill, skill_name(a->skill), a->threads, a->episodes, (unsigned long)S->st.params);
+    GEN_ASSERT(S->L != NULL && S->episode == 1);
     return 0;
 }
 
 static void summary(gd_sim *S)
 {
+    GEN_ASSERT(S != NULL && S->L != NULL);
     double el = now_s() - S->t0;
     int n = S->n_eps, k = n < 5 ? n : 5;
+    GEN_ASSERT(S->finished == S->n_eps);
     float f = 0, l = 0;
     for (int i = 0; i < k; i++) { f += S->ep_rewards[i]; l += S->ep_rewards[n - 1 - i]; }
     gd_learner_status(S->L, &S->st);
@@ -270,11 +311,13 @@ static void summary(gd_sim *S)
 
 static int run_headless(gd_sim *S)
 {
+    GEN_ASSERT(S != NULL);
     if (S->a.preview) {
         int scale = S->a.scale;
         for (int guard = 0; guard < 200000 && S->total_tics < S->a.preview_at && !S->done_all; guard++) sim_tic(S);
         gd_canvas_t c;
         c.w = GD_VIEW_W * scale + GD_PANEL_W; c.h = GD_VIEW_H * scale;
+        GEN_ASSERT(c.w > 0 && c.h > 0);
         c.px = calloc((size_t)c.w * c.h, 4);
         compose(S, &c, scale);
         int rc = write_png(S->a.preview, c.px, c.w, c.h);
@@ -298,6 +341,8 @@ static int g_paused;
 static void present(HWND h)
 {
     gd_canvas_t c;
+    GEN_ASSERT(g_sim != NULL && g_fb != NULL);
+    GEN_ASSERT(g_scale == 1 || g_scale == 2);
     int dw = GD_VIEW_W * g_scale, dh = GD_VIEW_H * g_scale;
     c.w = dw + GD_PANEL_W; c.h = dh; c.px = g_fb;
     compose(g_sim, &c, g_scale);
@@ -306,6 +351,7 @@ static void present(HWND h)
 
 static void resize_window(HWND h)
 {
+    GEN_ASSERT(g_scale == 1 || g_scale == 2);
     RECT r = {0, 0, GD_VIEW_W * g_scale + GD_PANEL_W, GD_VIEW_H * g_scale};
     AdjustWindowRect(&r, (DWORD)GetWindowLongPtr(h, GWL_STYLE), FALSE);
     SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -340,6 +386,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l)
 
 static int run_window(gd_sim *S)
 {
+    GEN_ASSERT(S != NULL);
     WNDCLASS wc; memset(&wc, 0, sizeof wc);
     wc.lpfnWndProc = wndproc; wc.hInstance = GetModuleHandle(NULL);
     wc.lpszClassName = "GenesisDoomWnd"; wc.hCursor = LoadCursor(NULL, IDC_ARROW);
