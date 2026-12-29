@@ -140,9 +140,9 @@ static int verify_line(char *line, size_t len, uint64_t seq,
 }
 
 int gen_journal_verify_file(const char *path) {
-    GEN_ASSERT(path != NULL);
     char *line = (char *)malloc(GEN_JOURNAL_LINE_MAX);
-    FILE *f = fopen(path, "rb");
+    FILE *f = path ? fopen(path, "rb") : NULL;
+    GEN_ASSERT(path != NULL);
     if (!line || !f) {
         free(line);
         if (f) fclose(f);
@@ -183,11 +183,11 @@ int gen_journal_verify_file(const char *path) {
 }
 
 gen_journal *gen_journal_open(const char *path) {
-    GEN_ASSERT(path != NULL);
     gen_journal *j = (gen_journal *)calloc(1, sizeof(*j));
-    char *path_copy = (char *)malloc(strlen(path) + 1);
+    char *path_copy = path ? (char *)malloc(strlen(path) + 1) : NULL;
     char *line = (char *)malloc(GEN_JOURNAL_LINE_MAX);
-    FILE *f = fopen(path, "ab");
+    FILE *f = path ? fopen(path, "ab") : NULL;
+    GEN_ASSERT(path != NULL);
     if (!j || !path_copy || !line || !f) {
         free(j);
         free(path_copy);

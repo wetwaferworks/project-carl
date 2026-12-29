@@ -439,6 +439,19 @@ float gen_fd_param(gen_model *m, const gen_config *cfg,
                    const gen_example *batch, size_t n,
                    int family, size_t index, float eps);
 
+/* Caller-owned trace form of gen_fd_param: the trace is the
+ * caller's, is reused across calls, and is neither created nor
+ * released here, under the same discipline as gen_forward_into
+ * and gen_learn_into. The perturbation sequence and the loss
+ * accumulation are gen_fd_param's own, step for step; storage
+ * provenance is the only difference. gen_fd_param above is the
+ * owning convenience form: it creates and frees a trace per
+ * call and is therefore not for use inside loops. */
+float gen_fd_param_into(gen_model *m, const gen_config *cfg,
+                        const gen_example *batch, size_t n,
+                        int family, size_t index, float eps,
+                        gen_trace *tr);
+
 /* ---- Variant E conventional control (SHAPE-INVENTORY.md S10) ---- */
 typedef struct gen_model_e gen_model_e;
 gen_model_e *gen_e_create(void);
