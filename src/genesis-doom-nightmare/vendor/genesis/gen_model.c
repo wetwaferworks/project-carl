@@ -392,8 +392,15 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
      * call, in the same declaration block as the two above. The
      * save is transactional, as in gen_checkpoint_save: the byte
      * stream is written to the temporary file and renamed over
-     * the destination only on full success. */
-    char *tmp = (char *)malloc(strlen(path) + 5);
+     * the destination only on full success. The length is taken
+     * under a NULL guard (GZ-C11 triage, sibling of T5): the
+     * assertions cannot move above the declaration without moving
+     * the acquiring call out of the declaration block, so the
+     * guard is what a NULL path meets first, and the assertion
+     * below states the contract on a path that was never
+     * dereferenced. */
+    const size_t plen = path ? strlen(path) : 0;
+    char *tmp = (char *)malloc(plen + 5);
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
