@@ -15,6 +15,14 @@ the key, because later passes move lines.
 Exit 0: zero undispositioned findings. Exit 1: at least one,
 or any analyzer invocation itself failed (GZ-01: the gate fails
 closed; a failed analyzer run certifies nothing).
+
+Qualification compiler: GCC 13.3. This gate's PASS record is a
+statement about that compiler's analyzer at the invocation above.
+Diagnostics produced by any other toolchain are recorded and
+triaged separately (first instance: the GZ-C11 triage,
+2026-12-30) and are never silently absorbed into this gate's
+PASS record; another toolchain's findings neither extend nor
+revoke the qualification until they are dispositioned.
 """
 import os
 import re
