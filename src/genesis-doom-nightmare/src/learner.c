@@ -601,8 +601,10 @@ static gen_model *dream_candidate(gd_learner_t *L, float *grads[GEN_FAM_COUNT],
 }
 
 /* Journal phase: append the dream's record to the journal,
- * with the same fields in the same order as inline. */
-static void dream_journal(gd_learner_t *L, const char *txn, const char *when,
+ * with the same fields in the same order as inline. Returns the
+ * gen_journal_append result: GZ-04 makes a successful append a
+ * prerequisite for the commit in run_dream. */
+static int dream_journal(gd_learner_t *L, const char *txn, const char *when,
                           const char *startd, const char *candd,
                           float vstart, float vpost, float tloss,
                           int ntr, int nva, int accepted)
@@ -630,7 +632,7 @@ static void dream_journal(gd_learner_t *L, const char *txn, const char *when,
     rec.candidate = candd; rec.update = "fams=LRCWAM;opt=sgd"; rec.loss_pre = lpre; rec.loss_post = lpost;
     rec.shift = "-"; rec.gates = "threaded-batch"; rec.outcome = accepted ? "accepted" : "rolled-back";
     rec.notes = notes;
-    gen_journal_append(L->journal, &rec);
+    return gen_journal_append(L->journal, &rec);
 }
 
 /* One dream = one learn transaction. Returns 1 KEEP, 0 ROLLBACK, -1 ABORT. */
@@ -684,8 +686,13 @@ static int run_dream(gd_learner_t *L, const gen_example *tr, int ntr, const gen_
     vstart = threaded_batch_loss(L, L->m, va, nva);
     vpost = threaded_batch_loss(L, cand, va, nva);
     accepted = isfinite(vstart) && isfinite(vpost) && vpost <= vstart + L->pol.eps_tol;
-    if (L->journal) dream_journal(L, txn, when, startd, candd, vstart, vpost, tloss, ntr, nva, accepted);
+    /* GZ-04: a successful journal append is a prerequisite for
+     * the commit. On append failure the dream aborts explicitly
+     * and the incumbent weights are preserved. */
+    int journal_ok = 1;
+    if (L->journal) journal_ok = dream_journal(L, txn, when, startd, candd, vstart, vpost, tloss, ntr, nva, accepted) == 0;
     L->last_pre = vstart; L->last_post = vpost;
+    if (!journal_ok) { L->aborts++; L->last_outcome = "ABORT"; return -1; }
     if (accepted) {
         for (int f = 0; f < GEN_FAM_COUNT; f++)
             memcpy(gen_model_params(L->m, f), gen_model_params_const(cand, f), gen_model_family_count(f) * sizeof(float));

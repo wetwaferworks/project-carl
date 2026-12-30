@@ -386,7 +386,10 @@ struct gen_journal; /* gen_journal.h */
 /* One learn() transaction against the journal at j (may be NULL for a
  * dry, unjournaled run; S10 then records into the result only).
  * On ACCEPTED, *live is replaced by the candidate. On ROLLED_BACK or
- * ABORTED, *live is bit-identical to its state on entry. */
+ * ABORTED, *live is bit-identical to its state on entry. When a
+ * journal is attached, a failed S10 append aborts the transaction
+ * (ABORTED at GEN_LS_JOURNALED) instead of committing: no candidate
+ * commits unjournaled (GZ-04). */
 int gen_learn(gen_model *live, const gen_config *cfg,
               const gen_policy *policy,
               const gen_example *train_batch, size_t n_train,

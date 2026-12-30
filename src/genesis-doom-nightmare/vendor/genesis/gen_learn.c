@@ -507,15 +507,18 @@ static int learn_post_eval(gen_model *live, gen_model *cand,
  * on the validation batch (F-01 correction); the notes spell the
  * comparison out in full, including eps_tol and the S5 training
  * loss, so the record shows exactly what was compared and
- * decided. No-op when no journal is attached. */
-static void learn_journal(gen_journal *j, const char *txn_id,
+ * decided. No-op when no journal is attached. Returns the
+ * gen_journal_append result (0 when no journal is attached):
+ * GZ-04 makes a successful append a prerequisite for the S11
+ * commit, so the caller must see the failure. */
+static int learn_journal(gen_journal *j, const char *txn_id,
                           const char *when, const gen_policy *pol,
                           const gen_config *cfg, const char *bdig,
                           const char *startd, const char *candd,
                           const gen_example *val_batch, size_t n_val,
                           double maxshift, int accepted,
                           const gen_learn_result *res) {
-    if (!j) return;
+    if (!j) return 0;
     char upd[32];
     GEN_ASSERT(pol != NULL && cfg != NULL && res != NULL);
     GEN_ASSERT(txn_id != NULL && when != NULL && bdig != NULL && startd != NULL && candd != NULL);
@@ -559,7 +562,7 @@ static void learn_journal(gen_journal *j, const char *txn_id,
     rec.gates = "fd=pass;norm=pass";
     rec.outcome = accepted ? "accepted" : "rolled-back";
     rec.notes = notes;
-    gen_journal_append(j, &rec);
+    return gen_journal_append(j, &rec);
 }
 
 int gen_learn_into(gen_model *live, const gen_config *cfg_in,
@@ -607,11 +610,24 @@ int gen_learn_into(gen_model *live, const gen_config *cfg_in,
                          txn_id, when, pol.policy_id, bdig, startd,
                          res))
         return 0;
-    /* S10 JOURNALED, then S11 ACCEPTED or S11' ROLLED_BACK */
+    /* S10 JOURNALED, then S11 ACCEPTED or S11' ROLLED_BACK.
+     * GZ-04: in journaled (verified) mode the S10 append is a
+     * prerequisite for the commit. On append failure the
+     * transaction aborts explicitly at S10 and the incumbent
+     * weights are preserved: no candidate commits unjournaled.
+     * The abort is itself journaled best-effort (journal_abort),
+     * like every other abort path in this transaction. */
     int accepted = (res->loss_post <= res->loss_val_start
                     + pol.eps_tol) ? 1 : 0;
-    learn_journal(j, txn_id, when, &pol, &cfg, bdig, startd, candd,
-                  val_batch, n_val, maxshift, accepted, res);
+    if (learn_journal(j, txn_id, when, &pol, &cfg, bdig, startd, candd,
+                      val_batch, n_val, maxshift, accepted, res) != 0) {
+        res->final_state = GEN_LS_ABORTED;
+        res->abort_state = GEN_LS_JOURNALED;
+        journal_abort(j, txn_id, when, pol.policy_id, bdig, startd,
+                      GEN_LS_JOURNALED,
+                      "journal append failed; candidate not committed");
+        return 0;
+    }
     if (accepted) {
         for (int f = 0; f < GEN_FAM_COUNT; f++)
             memcpy(gen_model_params(live, f),
