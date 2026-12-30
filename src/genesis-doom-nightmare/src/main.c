@@ -27,6 +27,13 @@
  * comes near it and no battery value moves. */
 #define GD_HEADLESS_TIC_CEILING 100000000L
 
+/* GZ-06: the process exit code for a headless run that ended by
+ * tic-ceiling exhaustion instead of completion, so a supervising
+ * script can tell a truncated run from a finished one. Exit 0
+ * remains normal completion; 1 is setup failure and 2 is a bad
+ * flag (both already in use in this file). */
+#define GD_EXIT_TIC_CEILING 3
+
 typedef struct {
     const char *wad, *save_dir, *preview;
     int skill, episodes, scale, headless, threads, tpa, max_tics, fast, preview_at;
@@ -360,7 +367,10 @@ static int run_headless(gd_sim *S)
     while (!S->done_all && tics < GD_HEADLESS_TIC_CEILING) { sim_tic(S); tics++; }
     GEN_ASSERT(tics <= GD_HEADLESS_TIC_CEILING);
     summary(S);
-    return 0;
+    /* GZ-06: completion returns 0; ceiling exhaustion returns
+     * GD_EXIT_TIC_CEILING, so the two endings are distinguishable
+     * from outside the process. */
+    return S->done_all ? 0 : GD_EXIT_TIC_CEILING;
 }
 
 #ifdef _WIN32
