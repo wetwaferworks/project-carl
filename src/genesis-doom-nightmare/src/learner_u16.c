@@ -413,6 +413,13 @@ gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed
         gen_u16state_free(L->state);
         gen_u16state_free(L->cand_state);
         gen_model_free(L->cm);
+        /* GZ-05: the two pools join this branch's releases. They
+         * were acquired above (slot_trace, then slot_bwd) and the
+         * destructor releases both; omitting them here leaked the
+         * pools and their internal blocks on exactly this failure
+         * path, which no successful run ever exercises. */
+        gen_bwd_ws_pool_free(L->slot_bwd);
+        gen_trace_pool_free(L->slot_trace);
         gen_model_free(L->m);
         free(L->dec_block); free(L->slot_block); free(L->grads_block);
         free(L);
