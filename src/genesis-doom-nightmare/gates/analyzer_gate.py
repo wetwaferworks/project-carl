@@ -12,7 +12,9 @@ Key format: file | -Wanalyzer-class | first quoted symbol in the
 message. Line numbers are printed for humans but are not part of
 the key, because later passes move lines.
 
-Exit 0: zero undispositioned findings. Exit 1: at least one.
+Exit 0: zero undispositioned findings. Exit 1: at least one,
+or any analyzer invocation itself failed (GZ-01: the gate fails
+closed; a failed analyzer run certifies nothing).
 """
 import os
 import re
@@ -54,6 +56,13 @@ def main():
             ["gcc", "-std=gnu11", "-O2", "-ffp-contract=off", "-fanalyzer"]
             + INC + ["-c", rel, "-o", os.devnull],
             cwd=ROOT, capture_output=True, text=True)
+        if out.returncode != 0:
+            print("analyzer gate: FAIL: analyzer invocation for %s "
+                  "exited with status %d; a failed analyzer run "
+                  "certifies nothing" % (rel, out.returncode))
+            for line in (out.stderr or "").splitlines():
+                print("analyzer gate: gcc stderr: %s" % line)
+            return 1
         for line in (out.stderr or "").splitlines():
             # gcc renders its quotes per the locale: ASCII in some
             # environments, U+2018/U+2019 in others. Normalize so the
