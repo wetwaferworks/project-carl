@@ -493,6 +493,7 @@ void gen_infer(const gen_model *m, const int32_t *x, int T,
     const float *tA = gen_model_params_const(m, GEN_FAM_THETA_A);
     const float *tM = gen_model_params_const(m, GEN_FAM_THETA_MCORE);
     gen_trace *tr = gen_trace_create();
+    GEN_ASSERT(tr != NULL);
     memset(tr, 0, sizeof(*tr));
     const float *bA = GEN_ADA_BA(tA);
     memcpy(tr->a, bA, sizeof tr->a);
