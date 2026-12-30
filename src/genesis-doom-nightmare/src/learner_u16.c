@@ -431,6 +431,12 @@ gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed
     if (create_configure(L) != 0) { gd_learner_free(L); return NULL; }
     L->trace = gen_trace_create();
     L->journal = gen_journal_open(L->journal_path);
+    /* GZ-09: both creation results are checked. A failed trace or
+     * journal creation fails create itself: tear down through
+     * gd_learner_free (which tolerates either field being NULL)
+     * and return NULL, rather than hand the caller a learner
+     * whose trace or journal silently does not exist. */
+    if (!L->trace || !L->journal) { gd_learner_free(L); return NULL; }
     /* R3-a: cur, the episode arrays, and the gradient slots were
      * carved from the create-time blocks at the head of this
      * function; there are no per-array allocations left here. */
