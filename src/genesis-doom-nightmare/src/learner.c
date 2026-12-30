@@ -233,6 +233,13 @@ static void create_carve(gd_learner_t *L, gd_dec_t *dec_block,
                 L->slot[i][f] = slot_block + off;
                 off += gen_model_family_count(f);
             }
+        /* P2 (Gizmo's suggestion, Instrument Integrity): the slot
+         * block's final-offset check, matching the one the grads
+         * accumulator below and the native UDEC16 state's carving
+         * already carry: the accumulated carving offset must equal
+         * the planned block size before the accumulator resets. */
+        GEN_ASSERT(off == (size_t)GD_BATCH_MAX
+                          * (size_t)gen_model_total_count());
         off = 0;
         for (int f = 0; f < GEN_FAM_COUNT; f++) {
             L->grads[f] = grads_block + off;
