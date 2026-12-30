@@ -176,7 +176,10 @@ void gen_model_digest(const gen_model *m, int family, char out[65]);
 
 /* Checkpoint save/restore: all families, in family order, plus the
  * caller's optimizer/RNG state blob appended verbatim. Binary format
- * "GNCK1". Returns 0 on success. */
+ * "GNCK1". Returns 0 on success. Saves are transactional (GZ-10):
+ * the bytes are written to a temporary file beside the destination
+ * and renamed over it only on full success, so a failed save leaves
+ * any previous checkpoint at the path byte-identical. */
 int gen_checkpoint_save(const gen_model *m, const void *extra,
                         size_t extra_len, const char *path);
 int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,

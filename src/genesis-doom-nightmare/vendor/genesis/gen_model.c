@@ -287,6 +287,24 @@ void gen_model_digest_file(const char *path, char out[65]) {
 
 /* ---------------- checkpoints ("GNCK1") ---------------- */
 
+/* Rename a completed temporary checkpoint over its destination
+ * (GZ-10). POSIX rename replaces an existing destination
+ * atomically. The Windows CRT rename refuses an existing target,
+ * so on that refusal the destination is removed and the rename
+ * retried; on POSIX the first rename fails only where the remove
+ * would fail as well, so a previous checkpoint is never given up
+ * for a rename that cannot then succeed. */
+static int gen_ckpt_replace(const char *from, const char *to) {
+    if (rename(from, to) == 0) return 0;
+    if (remove(to) != 0) return -1;
+    return rename(from, to);
+}
+
+/* Bound on a checkpoint path for the transactional save's
+ * temporary-path buffer (the platform PATH_MAX). The tree's own
+ * path buffers are 600 bytes; this bound is far above them. */
+#define GEN_CKPT_PATH_MAX 4096
+
 #define GEN_CKPT_MAGIC "GNCK1"
 #define GEN_CKPT_VERSION 1u
 #define GEN_CKPT2_MAGIC "GNCK2"
@@ -294,10 +312,25 @@ void gen_model_digest_file(const char *path, char out[65]) {
 
 int gen_checkpoint_save(const gen_model *m, const void *extra,
                         size_t extra_len, const char *path) {
-    FILE *f = fopen(path, "wb");
+    /* GZ-10: the save is transactional. The byte stream below is
+     * written to a temporary file in the destination's directory
+     * and renamed over the destination only after every write,
+     * the flush, and the close have succeeded, so a failed save
+     * leaves the previous checkpoint at path byte-identical
+     * instead of truncated. The temporary path sits in a fixed
+     * stack buffer, not an allocation: this writer is reachable
+     * from the training loop, so the Allocation Discipline
+     * forbids an acquiring call anywhere in it. A path too long
+     * for the buffer fails the save; every path the tree itself
+     * builds is bounded by its 600-byte path buffers. */
+    char tmp[GEN_CKPT_PATH_MAX];
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
+    if (strlen(path) + 5 > sizeof tmp) return -1;
+    strcpy(tmp, path);
+    strcat(tmp, ".tmp");
+    FILE *f = fopen(tmp, "wb");
     if (!f) return -1;
     int rc = -1;
     uint32_t ver = GEN_CKPT_VERSION;
@@ -318,12 +351,14 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
     if (ok) ok = fwrite(&elen, sizeof elen, 1, f) == 1;
     if (ok && elen > 0)
         ok = fwrite(extra, 1, (size_t)elen, f) == (size_t)elen;
+    if (ok) ok = fflush(f) == 0;
     if (ok) {
         int cres = fclose(f);
         f = NULL;
-        if (cres == 0) rc = 0;
+        if (cres == 0 && gen_ckpt_replace(tmp, path) == 0) rc = 0;
     }
     if (f) fclose(f);
+    if (rc != 0) remove(tmp);
     return rc;
 }
 
@@ -353,13 +388,27 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
     size_t ngr_max = gen_ckpt_buf_groups();
     uint8_t *codes = (uint8_t *)malloc(ngr_max * GEN_UDEC16_GROUP * 2);
     float *scales = (float *)malloc(ngr_max * sizeof(float));
+    /* GZ-10: the temporary path is this function's third acquiring
+     * call, in the same declaration block as the two above. The
+     * save is transactional, as in gen_checkpoint_save: the byte
+     * stream is written to the temporary file and renamed over
+     * the destination only on full success. */
+    char *tmp = (char *)malloc(strlen(path) + 5);
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
-    FILE *f = fopen(path, "wb");
+    if (!tmp) {
+        free(codes);
+        free(scales);
+        return -1;
+    }
+    strcpy(tmp, path);
+    strcat(tmp, ".tmp");
+    FILE *f = fopen(tmp, "wb");
     if (!f) {
         free(codes);
         free(scales);
+        free(tmp);
         return -1;
     }
     int rc = -1;
@@ -367,8 +416,11 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
     uint64_t elen = (uint64_t)extra_len;
     /* Rule 1 (Pass R3-c): status flag and single exit, as in
      * gen_checkpoint_save. The buffer check keeps its received
-     * position, after the header writes, so an allocation
-     * failure leaves the same 9-byte file it left before. */
+     * position, after the header writes. Before GZ-10, an
+     * allocation failure at this check left a 9-byte stub where
+     * the previous checkpoint stood; the header now lands on the
+     * temporary file, which the failure path removes, and the
+     * destination keeps the previous checkpoint. */
     int ok = fwrite(GEN_CKPT2_MAGIC, 1, 5, f) == 5;
     if (ok) ok = fwrite(&ver, sizeof ver, 1, f) == 1;
     if (ok) ok = codes != NULL && scales != NULL;
@@ -385,14 +437,17 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
     if (ok) ok = fwrite(&elen, sizeof elen, 1, f) == 1;
     if (ok && elen > 0)
         ok = fwrite(extra, 1, (size_t)elen, f) == (size_t)elen;
+    if (ok) ok = fflush(f) == 0;
     if (ok) {
         int cres = fclose(f);
         f = NULL;
-        if (cres == 0) rc = 0;
+        if (cres == 0 && gen_ckpt_replace(tmp, path) == 0) rc = 0;
     }
     free(codes);
     free(scales);
     if (f) fclose(f);
+    if (rc != 0) remove(tmp);
+    free(tmp);
     return rc;
 }
 

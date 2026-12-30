@@ -302,13 +302,42 @@ void gen_u16state_apply_update(const gen_u16state *start,
 	if(diag) *diag = d;
 }
 
+/* Rename a completed temporary checkpoint over its destination
+ * (GZ-10). POSIX rename replaces an existing destination
+ * atomically. The Windows CRT rename refuses an existing target,
+ * so on that refusal the destination is removed and the rename
+ * retried; on POSIX the first rename fails only where the remove
+ * would fail as well, so a previous checkpoint is never given up
+ * for a rename that cannot then succeed. */
+static int gen_ckpt_replace(const char *from, const char *to)
+{
+	if(rename(from, to) == 0) return 0;
+	if(remove(to) != 0) return -1;
+	return rename(from, to);
+}
+
 int gen_u16state_save(const gen_u16state *s, const void *extra,
 		      size_t extra_len, const char *path)
 {
+	/* GZ-10: the save is transactional. The byte stream below is
+	 * written to a temporary file in the destination's directory
+	 * and renamed over the destination only after every write,
+	 * the flush, and the close have succeeded, so a failed save
+	 * leaves the previous checkpoint at path byte-identical
+	 * instead of truncated. The temporary path is the function's
+	 * one acquiring call and sits in its declaration block. */
+	char *tmp = (char *)malloc(strlen(path) + 5);
 	GEN_ASSERT(s != NULL && path != NULL);
 	GEN_ASSERT(extra != NULL || extra_len == 0);
-	FILE *f = fopen(path, "wb");
-	if(!f) return -1;
+	if(!tmp) return -1;
+	strcpy(tmp, path);
+	strcat(tmp, ".tmp");
+	FILE *f = fopen(tmp, "wb");
+	if(!f)
+	{
+		free(tmp);
+		return -1;
+	}
 	int rc = -1;
 	uint32_t ver = 2u;
 	uint64_t elen = (uint64_t)extra_len;
@@ -332,12 +361,15 @@ int gen_u16state_save(const gen_u16state *s, const void *extra,
 			&& (elen == 0
 			    || fwrite(extra, 1, (size_t)elen, f)
 				== (size_t)elen);
+	if(ok) ok = fflush(f) == 0;
 	if(ok)
 	{
 		int cres = fclose(f);
 		f = NULL;
-		if(cres == 0) rc = 0;
+		if(cres == 0 && gen_ckpt_replace(tmp, path) == 0) rc = 0;
 	}
 	if(f) fclose(f);
+	if(rc != 0) remove(tmp);
+	free(tmp);
 	return rc;
 }

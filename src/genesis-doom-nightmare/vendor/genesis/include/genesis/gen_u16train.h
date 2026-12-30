@@ -110,7 +110,9 @@ void gen_u16state_apply_update(const gen_u16state *start,
 /* Write the state as a GNCK2 checkpoint, byte for byte the layout
  * gen_checkpoint_save_udec16 writes, taken from the state directly
  * (no fp32 model is involved). extra is appended verbatim, as in
- * GNCK1/GNCK2. Returns 0 on success. */
+ * GNCK1/GNCK2. Returns 0 on success. The save is transactional
+ * (GZ-10), as in gen_checkpoint_save: a failed save leaves any
+ * previous checkpoint at the path byte-identical. */
 int gen_u16state_save(const gen_u16state *s, const void *extra,
 		      size_t extra_len, const char *path);
 
