@@ -143,7 +143,15 @@ typedef struct {
     double t0, tics_per_sec;
     int episodes_done_reason_dead, exits;
     int n_eps;
-    float ep_rewards[4096];
+    /* GZ-03: the summary needs only the first five rewards and
+     * the most recent five. ep_first holds the first five in
+     * order; ep_last is a circular buffer of the most recent
+     * five, written at ep_last_pos (the next write slot). No
+     * full history is retained, so no episode count can index
+     * beyond what was stored. */
+    float ep_first[5];
+    float ep_last[5];
+    int ep_last_pos;
 } gd_sim;
 
 extern int gd_doom_player_xy(int *x, int *y);
@@ -161,7 +169,9 @@ static void sim_end_episode(gd_sim *S, const char *why)
 {
     GEN_ASSERT(S != NULL && why != NULL && S->L != NULL);
     S->finished++;
-    if (S->n_eps < 4096) S->ep_rewards[S->n_eps] = S->ep_reward;
+    if (S->n_eps < 5) S->ep_first[S->n_eps] = S->ep_reward;
+    S->ep_last[S->ep_last_pos] = S->ep_reward;
+    S->ep_last_pos = (S->ep_last_pos + 1) % 5;
     S->n_eps++;
     GEN_ASSERT(S->finished == S->n_eps);
     gd_learner_dream(S->L, &S->st, S->ep_reward);
@@ -307,7 +317,11 @@ static void summary(gd_sim *S)
     int n = S->n_eps, k = n < 5 ? n : 5;
     GEN_ASSERT(S->finished == S->n_eps);
     float f = 0, l = 0;
-    for (int i = 0; i < k; i++) { f += S->ep_rewards[i]; l += S->ep_rewards[n - 1 - i]; }
+    /* First five in order from ep_first; last five newest-first
+     * from the circular buffer: the i-th most recent reward sits
+     * at (n - 1 - i) mod 5. Same values, same summation order as
+     * the retired full-history indexing. */
+    for (int i = 0; i < k; i++) { f += S->ep_first[i]; l += S->ep_last[(n - 1 - i) % 5]; }
     gd_learner_status(S->L, &S->st);
     printf("--- summary ---\n");
     printf("episodes completed: %d (died %d, level finished %d)\n", S->finished, S->episodes_done_reason_dead, S->exits);
