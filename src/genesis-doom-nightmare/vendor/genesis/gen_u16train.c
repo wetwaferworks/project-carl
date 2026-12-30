@@ -325,8 +325,15 @@ int gen_u16state_save(const gen_u16state *s, const void *extra,
 	 * the flush, and the close have succeeded, so a failed save
 	 * leaves the previous checkpoint at path byte-identical
 	 * instead of truncated. The temporary path is the function's
-	 * one acquiring call and sits in its declaration block. */
-	char *tmp = (char *)malloc(strlen(path) + 5);
+	 * one acquiring call and sits in its declaration block. The
+	 * length is taken under a NULL guard (GZ-C11 triage, T5):
+	 * the assertions cannot move above the declaration without
+	 * moving the acquiring call out of the declaration block,
+	 * so the guard is what a NULL path meets first, and the
+	 * assertion below states the contract on a path that was
+	 * never dereferenced. */
+	const size_t plen = path ? strlen(path) : 0;
+	char *tmp = (char *)malloc(plen + 5);
 	GEN_ASSERT(s != NULL && path != NULL);
 	GEN_ASSERT(extra != NULL || extra_len == 0);
 	if(!tmp) return -1;
