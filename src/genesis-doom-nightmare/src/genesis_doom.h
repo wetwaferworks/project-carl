@@ -79,7 +79,12 @@ typedef struct gd_status {
 } gd_status_t;
 
 typedef struct gd_learner gd_learner_t;
+#define GD_DIR_STRICT    0
+#define GD_DIR_RESUME    1
+#define GD_DIR_OVERWRITE 2
 gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed);
+gd_learner_t *gd_learner_create_ex(const char *save_dir, int threads, uint64_t seed, int dir_mode);
+int  gd_learner_save_checkpoint(gd_learner_t *L);
 void gd_learner_free(gd_learner_t *L);
 /* choose action from tokens; fills status action/confidence/probs/hemi/affect */
 int  gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *st, int explore);
