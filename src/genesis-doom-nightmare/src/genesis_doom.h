@@ -33,7 +33,8 @@ typedef struct gd_doom_state {
 int  gd_doom_open(const char *wad_path, int skill /* 1..5 */);
 void gd_doom_close(void);
 int  gd_doom_reset(uint32_t episode_index);     /* starts E1M1 at the chosen skill */
-void gd_doom_tic(uint32_t pad);                   /* one 35 Hz tic */
+int  gd_doom_tic(uint32_t pad);                   /* one 35 Hz tic; 0 ok, -1 error */
+int  gd_doom_error(void);                         /* non-zero if Doom core recorded an error */
 void gd_doom_state(gd_doom_state_t *out);
 const uint8_t *gd_doom_pixels(void);              /* 320x200 indexed, FRONT slot */
 const uint32_t *gd_doom_palette(void);           /* 256 XRGB8888 */

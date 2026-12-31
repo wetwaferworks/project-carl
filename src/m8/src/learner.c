@@ -708,7 +708,8 @@ static double xd_grad_l2(float *const g[GEN_FAM_COUNT], const int trainable[GEN_
 static float xd_step_weight(const gd_learner_t *L, const gd_dec_t *d)
 {
     if (L->arm < GD_ARM_M3) return 1.0f;
-    return clamp_rng(1.0f + 0.65f * d->adv + (d->goal_done ? 0.50f : 0.0f), 0.20f, 3.00f);
+    if (d->adv <= 0.0f) return 0.0f;
+    return clamp_rng(1.0f + 0.65f * d->adv + (d->goal_done ? 0.50f : 0.0f), 0.0f, 3.00f);
 }
 
 /* Chronological replay of the latest recorded episode, steps [0, cover), in bounded
@@ -1382,8 +1383,12 @@ void gd_learner_dream(gd_learner_t *L, gd_status_t *st, float episode_reward, fl
             for (int i = 0; i < ntr; i++) {
                 const gd_dec_t *d = &pool[idx[i]];
                 make_example(d, &tr[i]);
-                float w = 1.0f + 0.65f * d->adv + (d->goal_done ? 0.50f : 0.0f);
-                tr_w[i] = clamp_rng(w, 0.20f, 3.00f);
+                if (d->adv <= 0.0f) {
+                    tr_w[i] = 0.0f;
+                } else {
+                    float w = 1.0f + 0.65f * d->adv + (d->goal_done ? 0.50f : 0.0f);
+                    tr_w[i] = clamp_rng(w, 0.0f, 3.00f);
+                }
             }
             for (int i = 0; i < nva; i++)
                 make_example(&pool[idx[ntr % ns == 0 ? i : (ntr + i) % ns]], &va[i]);

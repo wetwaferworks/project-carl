@@ -50,6 +50,7 @@ extern int joyymove;
 extern boolean joyarray[5];
 extern int prndindex;
 extern int rndindex;
+extern void I_SetChannels(void);
 
 static hs_doom_t *core;
 static int g_skill = 0; /* sk_baby: I'm too young to die */
@@ -126,9 +127,15 @@ static void clear_transient_input_state(void)
     eventtail = 0;
     memset(localcmds, 0, sizeof(localcmds));
     memset(netcmds, 0, sizeof(netcmds));
+    I_SetChannels();
     if (core) {
         core->prev_pad = 0;
         core->cur_weapon = 1;
+        core->audio_err = 0;
+        core->tic_count = 0;
+        core->back_idx = 0;
+        core->front_idx = 1;
+        memset(core->slots, 0, sizeof(core->slots));
     }
 }
 
