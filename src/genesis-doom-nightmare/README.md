@@ -56,6 +56,32 @@ without a learning step leaves the checkpoint unchanged. --u16-headroom is optio
 and only affects a fresh UDEC16 grid; it is off by default.
 
 
+## Reference checkpoint hashes
+
+These SHA-256 values are for a fresh run on DOOM.WAD with skill 1, one episode,
+and a limit of 160 tics:
+
+    hs_doom_genesis --wad DOOM.WAD --skill 1 --episodes 1 --max-tics 160 --headless --threads 1 --save-dir <new-directory>
+
+FP32 saves genesis-doom-weights.gnck. The UDEC16 trainer hs_doom_genesis_u16,
+run with the same arguments, saves genesis-doom-weights.gnck2.
+
+| Reference environment | Compiler | Math library | FP32 SHA-256 | UDEC16 SHA-256 |
+|---|---|---|---|---|
+| Windows 11 x64 | MinGW-w64 UCRT GCC 16.2.0 (MSYS2 Rev7) | Windows Universal C Runtime (ucrtbase.dll 10.0.26100.10248); MinGW-w64 runtime 14.0.0.r598.ge3d18511f | `7C55E0BED53960A334219B3915269381076D3E69BD3E2896FDFF5CC540863AE6` | `E9F7630F6769E393558BF8B61030BF04A3FD456F451775A5EAF58E2153444FFF` |
+| Linux, Ubuntu 26.04.1 x64 | GCC 15.2.0 | GNU C Library libm, glibc 2.43 | `FF0BAAA5067C146EDBB1DEE367D7E3BE765FC78C7C5C63C245017FF7FD1F825A` | `A47C18B42DFF8F84EDEB8A33431C5B6ECBB068561053707C422364E547522208` |
+
+Checkpoints are deterministic within one reference environment: repeating the run
+with 1 or 4 threads produces the same checkpoint, bit for bit. Compare a result
+only with the reference hash for the same operating system, compiler and math library.
+
+Hashes can differ between environments. The learning code calls `tanhf`, `expf` and
+`logf`, and math libraries can differ in the last bit of `tanhf` and `expf`.
+Both builds use `-ffp-contract=off`, which does not remove these library differences.
+Different glibc versions (for example 2.39 and 2.43) may also produce different hashes.
+A checkpoint can be loaded and continued on another platform, but the continued run
+is not guaranteed to match an uninterrupted run on that platform bit for bit.
+
 ## Contents
 - src/: the experiment (doom_env.c, learner.c, render.c, main.c, genesis_doom.h, win_compat.h, wincompat/)
 - vendor/: copies of Mjolnir Genesis and Mjolnir hash/common sources (MIT), the Bolt PCHIE
