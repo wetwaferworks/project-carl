@@ -243,3 +243,10 @@ Across the whole repository there are 227 `.gnck` files (515.9 MB), of which 180
 | `weights/Baseline-A-ep35-weights.gnck` | 2,382,913 | `ea775a54a28c825db586fbe4be883c12b17d6803520d295f1facc39aa509a7ef` |
 | `weights/incumbent_arm_d30_32ep_cc72dffa.gnck` | 2,382,945 | `3e858cf65de14e95679752e01b749e3252ae2d79d2d5f35717b3f08a8cfd40ad` |
 | `weights/incumbent_m8_overnight_27c9bf62.gnck` | 2,382,945 | `c486f72762c2e2c6542edc928b9ae9434bc25192ff33197ae84b0f2747564e6d` |
+| `weights/Baseline-A-ep35-weights.gnck2` | 1,210,413 | `82036c5176135fbc1985a7c5a750222283ab7bf172f4eef5d513928a9b422656` |
+| `weights/Baseline-B-ep35-weights.gnck` | 2,382,913 | `40166df20dcd29ea330a6ca80c569cc95b93b46b3cfe5f61d326491c33933183` |
+| `weights/Baseline-B-ep35-weights.gnck2` | 1,210,413 | `b971123ea6afa49022cdee79244939c50acfe7011c580a681b2cc454b5bfc607` |
+| `weights/Baseline-U16-R-ep35-weights.gnck2` | 1,210,413 | `6664ea6fdc9ad35e7e38d54c277bbc9a997a6eb858f3200fbac0bcd76e24d7b6` |
+| `weights/Baseline-U16-S-ep35-weights.gnck2` | 1,210,413 | `040237d3e2729e0e6c26b0a96e5850216b71be3e8cd5df84a415c4fb7e151f69` |
+| `weights/incumbent_arm_d30_32ep_cc72dffa.gnck2` | 1,210,445 | `cbdd9f20809db36f014626a02008564f5f04000f29c9199558579b34ab97cb79` |
+| `weights/incumbent_m8_overnight_27c9bf62.gnck2` | 1,210,445 | `f1d08aa6d3bc59c59e09b23546d36a0181f5a750d754f62d90ead02e3b613fcc` |

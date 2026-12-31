@@ -1,0 +1,25 @@
+Project Carl — Combined Licensing Notice
+========================================
+
+This repository combines components under multiple open-source licenses:
+
+1. First-party Project Carl code, Mjolnir Genesis (vendor/genesis, vendor/mjolnir),
+   and Bolt PCHIE emotion probe (vendor/pchie): MIT License.
+   See vendor/mjolnir/LICENSE-mjolnir and vendor/pchie/LICENSE.
+
+2. Vendored hs-doom engine (vendor/hs-doom): GNU General Public License, Version 2
+   only (GPL-2.0-only), derived from id Software's DOOM (linuxdoom-1.10).
+   See vendor/hs-doom/LICENSE.TXT.
+
+3. Vendored GMAtari benchmark snapshot (vendor/gmatari/atari_benchmark):
+   Apache License, Version 2.0.
+   See vendor/gmatari/atari_benchmark/LICENSE.
+
+Combined Binary Distribution Terms
+----------------------------------
+Compiled trainer binaries (hs_doom_genesis, hs_doom_genesis_u16, and M8 binaries)
+statically link MIT-licensed components with GPL-2.0-only hs-doom. Any distribution
+of such combined binaries is governed by the terms of the GNU General Public License,
+Version 2 only (GPL-2.0-only), including its corresponding-source obligations.
+Standalone tools that do not link hs-doom (gnck_convert, gnck_eval, u16_check) are
+built solely from MIT-licensed sources.

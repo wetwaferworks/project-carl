@@ -40,3 +40,9 @@ Each source folder builds with `./build.sh` on Linux or `build_win.bat` on Windo
 - G.I.Z.M.O.: technical consultant
 - Cortana: implementation and audits
 - Built with Grok Bot by SpaceX SI
+
+## Active development tree (2026-12-30)
+
+- `src/genesis-doom-nightmare/` is the actively maintained trainer, Genesis engine, UDEC16/GNCK2 toolchain, static gates, and automated test suite.
+- `src/m8/` (production M8) and `src/m8-priority1/` (Priority 1 experimental) retain full Windows and Linux build scripts plus evaluator isolation.
+- See `LICENSE` for combined distribution terms (MIT first-party components and GPL-2.0-only vendored `hs-doom`).

@@ -52,4 +52,4 @@ are written only to --save-dir.
   emotion probe (MIT), and the hs-doom core (GPL-2.0-only, from id Software DOOM).
   Only local changes: Windows portability fixes in the hs-doom copy (mkdir arity in d_main.c,
   renaming strupr/filelength in w_wad.c).
-- freedoom1.wad is included in the drop folder for convenience (Freedoom, BSD license).
+- freedoom1.wad is not included in this repository (supply locally via --wad) in the drop folder for convenience (Freedoom, BSD license).
