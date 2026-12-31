@@ -8,7 +8,10 @@ where gcc >nul 2>nul || set CC=x86_64-w64-mingw32-gcc
 set INC=-Isrc -Ivendor/genesis/include -Ivendor/genesis -Ivendor/mjolnir/include -Ivendor/pchie/include -Ivendor/hs-doom/include -Ivendor/hs-doom/src/doom
 if not exist build\win mkdir build\win
 del /q build\win\*.o 2>nul
-for %%f in (vendor\genesis\gen_model.c vendor\genesis\gen_forward.c vendor\genesis\gen_backward.c vendor\genesis\gen_journal.c vendor\genesis\gen_learn.c vendor\mjolnir\mj_hash.c vendor\mjolnir\mj_common.c vendor\pchie\src\pet_emotion_probe.c src\learner.c src\render.c src\main.c src\doom_env.c) do (
+for %%f in (src\sound_radar.c src\pixel_hud.c src\sensory_m6.c) do (
+  %CC% -std=gnu11 -O2 -ffp-contract=off -Wall -Wextra -include src\win_compat.h -Isrc -c %%f -o build\win\%%~nf.o || goto fail
+)
+for %%f in (vendor\genesis\gen_model.c vendor\genesis\gen_forward.c vendor\genesis\gen_backward.c vendor\genesis\gen_journal.c vendor\genesis\gen_learn.c vendor\mjolnir\mj_hash.c vendor\mjolnir\mj_common.c vendor\pchie\src\pet_emotion_probe.c src\wander.c src\goal_layer.c src\handhold.c src\learner.c src\render.c src\main.c src\doom_env.c) do (
   %CC% -std=gnu11 -O2 -ffp-contract=off -Wall -Wextra -include src\win_compat.h %INC% -c %%f -o build\win\%%~nf.o || goto fail
 )
 for %%f in (vendor\hs-doom\src\doom\*.c vendor\hs-doom\src\hs_doom.c) do (
