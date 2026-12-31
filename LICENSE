@@ -3,13 +3,16 @@ Project Carl — Combined Licensing Notice
 
 This repository combines components under multiple open-source licenses:
 
-1. First-party Project Carl code, Mjolnir Genesis (vendor/genesis, vendor/mjolnir),
-   and Bolt PCHIE emotion probe (vendor/pchie): MIT License.
-   See vendor/mjolnir/LICENSE-mjolnir and vendor/pchie/LICENSE.
+1. First-party Project Carl code, Mjolnir Genesis
+   (src/genesis-doom-nightmare/vendor/genesis, src/genesis-doom-nightmare/vendor/mjolnir),
+   and Bolt PCHIE emotion probe (src/genesis-doom-nightmare/vendor/pchie): MIT License.
+   See src/genesis-doom-nightmare/vendor/mjolnir/LICENSE-mjolnir and
+   src/genesis-doom-nightmare/vendor/pchie/LICENSE. The MIT text is reproduced below.
 
-2. Vendored hs-doom engine (vendor/hs-doom): GNU General Public License, Version 2
-   only (GPL-2.0-only), derived from id Software's DOOM (linuxdoom-1.10).
-   See vendor/hs-doom/LICENSE.TXT.
+2. Vendored hs-doom engine (src/genesis-doom-nightmare/vendor/hs-doom): GNU General
+   Public License, Version 2 only (GPL-2.0-only), derived from id Software's DOOM
+   (linuxdoom-1.10).
+   See src/genesis-doom-nightmare/vendor/hs-doom/LICENSE.TXT.
 
 3. Vendored GMAtari benchmark snapshot (vendor/gmatari/atari_benchmark):
    Apache License, Version 2.0.
@@ -23,3 +26,27 @@ of such combined binaries is governed by the terms of the GNU General Public Lic
 Version 2 only (GPL-2.0-only), including its corresponding-source obligations.
 Standalone tools that do not link hs-doom (gnck_convert, gnck_eval, u16_check) are
 built solely from MIT-licensed sources.
+
+MIT License (first-party Project Carl code and MIT-licensed vendored components)
+------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2026 Jaydee Wetwork / Wet Wafer Works
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
