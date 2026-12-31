@@ -18,7 +18,9 @@ for %%f in (vendor\hs-doom\src\doom\*.c vendor\hs-doom\src\hs_doom.c) do (
   %CC% -std=gnu11 -O2 -fno-strict-aliasing -DNORMALUNIX -Isrc\wincompat -Ivendor/hs-doom/include -Ivendor/hs-doom/src/doom -w -c %%f -o build\win\hs_%%~nf.o || goto fail
 )
 %CC% -o hs_doom_genesis.exe build\win\*.o -lm -lgdi32 -luser32 -static || goto fail
-echo Built hs_doom_genesis.exe
+%CC% -std=gnu11 -O2 -ffp-contract=off -Wall -Wextra -include src\win_compat.h %INC% -c tests\test_m8_runtime.c -o build\win\test_m8_runtime.o || goto fail
+%CC% -o build\win\test_m8_runtime.exe build\win\test_m8_runtime.o build\win\learner.o build\win\render.o build\win\doom_env.o build\win\wander.o build\win\goal_layer.o build\win\handhold.o build\win\sound_radar.o build\win\pixel_hud.o build\win\sensory_m6.o build\win\pet_emotion_probe.o build\win\gen_model.o build\win\gen_forward.o build\win\gen_backward.o build\win\gen_journal.o build\win\gen_learn.o build\win\mj_hash.o build\win\mj_common.o build\win\hs_*.o -lm -lgdi32 -luser32 -static || goto fail
+echo Built hs_doom_genesis.exe and build\win\test_m8_runtime.exe
 echo Run: hs_doom_genesis.exe --wad freedoom1.wad --skill 1 --threads 10
 exit /b 0
 :fail

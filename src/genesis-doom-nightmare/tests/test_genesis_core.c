@@ -1,6 +1,9 @@
 /* test_genesis_core.c - Automated unit tests for Mjolnir, Genesis, UDEC16,
  * Journal, Tasks, E-metric, and PCHIE emotion probe modules. */
 #include "genesis/gen_genesis.h"
+#include "genesis/gen_audit.h"
+#include "mjolnir/mj_common.h"
+#include "mjolnir/mj_par.h"
 #include "genesis/gen_journal.h"
 #include "genesis/gen_tasks.h"
 #include "genesis/gen_udec16.h"
@@ -285,6 +288,83 @@ static void test_pchie_emotion_probe(void)
     CHECK(all_fin, "pchie probe all 34 absolute_probability finite");
 }
 
+
+static void test_audit_formulas(void)
+{
+    double s = 1.0;
+    size_t n_a = 4;
+    double sigma = s / sqrt((double)n_a);
+    double rate = sigma * sqrt(2.0 / 3.14159265358979323846);
+    long expect_k = (long)floor(2.0 / rate);
+    CHECK(gen_audit_kmax(s, n_a, 2.0) == expect_k, "gen_audit_kmax matches the protocol formula");
+    CHECK(gen_audit_kmax(0.0, n_a, 2.0) == 0, "gen_audit_kmax is 0 when s is not positive");
+    CHECK(gen_audit_n_acc(s, n_a, 0.5, 0) >= 1, "gen_audit_n_acc is at least 1");
+    CHECK(gen_audit_n_acc(s, n_a, 1000.0, 7) == 7, "gen_audit_n_acc respects the cap");
+    CHECK(gen_audit_verdict_fn(0.0, 0.0, 0.0, 0.0, 0.1, 0) == GEN_AUDIT_PASS, "audit verdict PASS when z_G is small");
+    CHECK(gen_audit_verdict_fn(1.0, 2.5, 0.0, -3.0, 0.1, 0) == GEN_AUDIT_WARN, "audit verdict WARN for inflated claims");
+    CHECK(gen_audit_verdict_fn(1.0, 2.5, 0.0, -3.0, 0.1, 1) == GEN_AUDIT_FREEZE, "second larger WARN freezes");
+    CHECK(gen_audit_verdict_fn(1.0, 3.5, 0.0, 0.0, 0.1, 0) == GEN_AUDIT_FREEZE, "audit verdict FREEZE when z_G exceeds 3");
+    CHECK(gen_audit_verdict_fn(1.0, 2.5, 0.0, 0.0, 0.1, 0) == GEN_AUDIT_WARN, "unnamed audit cell returns WARN");
+}
+
+static void test_gen_e(void)
+{
+    gen_model_e *m = gen_e_create();
+    gen_rng rng;
+    int32_t seq[8];
+    float before, after;
+    CHECK(m != NULL, "gen_e_create");
+    if (!m) return;
+    CHECK(gen_e_count() > 0, "gen_e_count positive");
+    gen_rng_seed(&rng, 42u);
+    gen_e_init(m, &rng);
+    for (int i = 0; i < 8; i++) seq[i] = (i * 3) % GEN_V;
+    before = gen_e_loss(m, seq, 8, 5);
+    CHECK(isfinite(before) && before > 0.0f, "gen_e_loss finite and positive");
+    CHECK(gen_e_predict(m, seq, 8) >= 0 && gen_e_predict(m, seq, 8) < GEN_V, "gen_e_predict in vocabulary");
+    for (int step = 0; step < 40; step++) gen_e_train_step(m, seq, 8, 5, 0.05f);
+    after = gen_e_loss(m, seq, 8, 5);
+    CHECK(isfinite(after) && after < before, "gen_e_train_step reduces loss on a repeated example");
+    gen_e_free(m);
+}
+
+static volatile uint32_t g_par_hits[64];
+
+static void mark_range(void *ctx, uint32_t lo, uint32_t hi)
+{
+    (void)ctx;
+    for (uint32_t i = lo; i < hi; i++) g_par_hits[i]++;
+}
+
+static void test_mj_common_and_par(void)
+{
+    mj_budget b;
+    void *p;
+    uint8_t raw[3] = { 0x0a, 0xbc, 0xff };
+    char hex[7];
+    uint8_t back[3];
+    uint64_t v = 0;
+    mj_budget_init(&b, 64);
+    p = mj_balloc(&b, 16);
+    CHECK(p != NULL, "mj_balloc within budget");
+    CHECK(mj_balloc(&b, 128) == NULL, "mj_balloc refuses to exceed the budget");
+    if (p) mj_bfree(&b, p, 16);
+    CHECK(mj_status_name(MJ_OK) != NULL, "mj_status_name");
+    mj_hex_encode(raw, 3, hex);
+    CHECK(strcmp(hex, "0abcff") == 0, "mj_hex_encode");
+    CHECK(mj_hex_decode(hex, 6, back) == 1 && memcmp(back, raw, 3) == 0, "mj_hex_decode round trip");
+    CHECK(mj_parse_u64("12345", 5, &v) == 1 && v == 12345u, "mj_parse_u64");
+    CHECK(mj_id_valid("abc_1") == 1, "mj_id_valid accepts a simple id");
+    CHECK(mj_par_cpus() >= 1, "mj_par_cpus at least 1");
+    for (int i = 0; i < 64; i++) g_par_hits[i] = 0;
+    mj_par_for(64, 4, mark_range, NULL);
+    {
+        int once = 1;
+        for (int i = 0; i < 64; i++) if (g_par_hits[i] != 1) once = 0;
+        CHECK(once, "mj_par_for visits every index exactly once");
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *tmp = (argc > 1 && argv[1][0]) ? argv[1] : getenv("TEMP");
@@ -294,6 +374,9 @@ int main(int argc, char **argv)
     test_udec16_and_u16train(tmp);
     test_forward_backward_learn_tasks_journal(tmp);
     test_pchie_emotion_probe();
+    test_audit_formulas();
+    test_gen_e();
+    test_mj_common_and_par();
     printf("test_genesis_core: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
