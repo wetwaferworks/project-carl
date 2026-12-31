@@ -1,0 +1,4 @@
+# Preserve LF line endings so SHA-256 manifests and shell scripts verify cleanly on Windows
+vendor/gmatari/atari_benchmark/** text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf

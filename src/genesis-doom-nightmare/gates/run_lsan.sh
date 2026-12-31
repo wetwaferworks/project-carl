@@ -10,9 +10,15 @@
 # pinned Freedoom copy, read only.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SCRATCH="${1:-/tmp/carl-lsan-build}"
-WAD="$HOME/workspace/carl-item7-evidence/freedoom1.wad"
-rm -rf "$SCRATCH"
+BASE_DIR="${1:-${TMPDIR:-/tmp}}"
+WAD="${2:-${CARL_WAD:-freedoom1.wad}}"
+if [ ! -f "$WAD" ]; then
+  echo "LSAN GATE: FAIL (WAD not found: $WAD; pass path as 2nd arg or CARL_WAD env)"
+  exit 1
+fi
+mkdir -p "$BASE_DIR"
+SCRATCH="$(mktemp -d "$BASE_DIR/carl-lsan-XXXXXX")" || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
 mkdir -p "$SCRATCH/shim"
 cat > "$SCRATCH/shim/gcc" <<'EOF'
 #!/bin/bash

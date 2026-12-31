@@ -40,7 +40,9 @@ for f in $G/gen_audit.c $G/gen_u16train.c src/learner_u16.c; do
 done
 gcc -std=gnu11 $CF $INC -c tools/u16_check.c -o build/linux/u16_check.o
 gcc -o build/linux/u16_check build/linux/u16_check.o $GENOBJS build/linux/gen_tasks.o build/linux/gen_e.o build/linux/gen_u16train.o -lm
-echo "Built build/linux/u16_check and coverage objects (gen_audit, gen_u16train, learner_u16)"
+U16OBJS=$(echo "$OBJS" | sed "s|build/linux/learner.o|build/linux/learner_u16.o build/linux/gen_u16train.o|")
+gcc -o build/linux/hs_doom_genesis_u16 $U16OBJS -lm -lpthread
+echo "Built build/linux/hs_doom_genesis_u16, build/linux/u16_check, and coverage objects"
 if [ "${1:-}" = "win" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
   mkdir -p build/win; W=x86_64-w64-mingw32-gcc; OBJS=""
   for f in $G/gen_model.c $G/gen_udec16.c $G/gen_forward.c $G/gen_backward.c $G/gen_journal.c $G/gen_learn.c $M/mj_hash.c $M/mj_common.c $P/src/pet_emotion_probe.c src/learner.c src/render.c src/main.c; do

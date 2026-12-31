@@ -271,7 +271,7 @@ static void test_checkpoint_and_journal(void)
     cfg_on.flags = M6_FLAGS_SENSORY_ALL;
     cfg_on.obs_schema_version = M6_OBS_SCHEMA_VERSION;
 
-    const char *dir = "/tmp/m6_reg_ckpt_test";
+    const char *tr = getenv("TEMP"); if (!tr || !tr[0]) tr = getenv("TMPDIR"); if (!tr || !tr[0]) tr = "."; char dir[512], dir2[512]; snprintf(dir, sizeof dir, "%s/m6_reg_ckpt_test", tr); snprintf(dir2, sizeof dir2, "%s/m6_reg_ckpt_test2", tr);
     gd_learner_t *L1 = gd_learner_create(dir, 1, 20261219u);
     gd_learner_configure(L1, GD_ARM_M4, WANDER_ARM_W4, 1.0f);
     gd_learner_set_m6_config(L1, &cfg_on);
@@ -289,7 +289,7 @@ static void test_checkpoint_and_journal(void)
 
     char ckpt_path[256];
     snprintf(ckpt_path, sizeof ckpt_path, "%s/genesis-doom-weights.gnck", dir);
-    gd_learner_t *L2 = gd_learner_create("/tmp/m6_reg_ckpt_test2", 1, 20261219u);
+    gd_learner_t *L2 = gd_learner_create(dir2, 1, 20261219u);
     gd_learner_set_m6_config(L2, &cfg_on);
     int match_rc = gd_learner_load_weights_checked(L2, ckpt_path, 1, &meta);
     int match_ok = (match_rc == 0 && meta.obs_schema_version == M6_OBS_SCHEMA_VERSION &&
@@ -335,7 +335,7 @@ static void record_episode(gd_learner_t *L, int ep)
 
 static void test_degraded_candidate_rejection(void)
 {
-    const char *dir = "/tmp/m6_reg_degraded_test";
+    const char *tr = getenv("TEMP"); if (!tr || !tr[0]) tr = getenv("TMPDIR"); if (!tr || !tr[0]) tr = "."; char dir[512]; snprintf(dir, sizeof dir, "%s/m6_reg_degraded_test", tr);
     gd_learner_t *L = gd_learner_create(dir, 1, 20261219u);
     gd_learner_configure(L, GD_ARM_M4, WANDER_ARM_W4, 1.0f);
     gd_learner_set_eps_comp(L, 0.05f);
@@ -399,7 +399,7 @@ static void test_pickup_shaping_pixel_deltas(void)
 
 static const char *test_default_wad(void)
 {
-    static const char *const cands[] = { "/workspace/doom-ai-exp/wads/DOOM.WAD", "DOOM.WAD", "freedoom1.wad" };
+    static const char *const cands[] = { "DOOM.WAD", "freedoom1.wad" };
     for (int i = 0; i < 3; i++) {
         FILE *f = fopen(cands[i], "rb");
         if (f) { fclose(f); return cands[i]; }

@@ -544,7 +544,7 @@ static void test_affect_fresh_ckpt(void)
 
 int main(int argc, char **argv)
 {
-    g_wad = argc > 1 ? argv[1] : "/workspace/doom-ai-exp/wads/DOOM.WAD";
+    g_wad = argc > 1 ? argv[1] : "DOOM.WAD";
     g_m7 = argc > 2 ? argv[2] : "build/linux/hs_doom_genesis_m7";
     g_m6 = argc > 3 ? argv[3] : "../project-marine-m6/build/linux/hs_doom_genesis_m6";
     printf("=== Project CARL M7 Regression Suite ===\nWAD: %s\n", g_wad);

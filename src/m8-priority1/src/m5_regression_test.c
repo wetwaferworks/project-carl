@@ -146,10 +146,24 @@ static wander_policy_res_t run_wander_policy(int mode)
     return r;
 }
 
+static const char *test_tmp_root(int argc, char **argv, int idx)
+{
+    if (argc > idx && argv[idx] && argv[idx][0]) return argv[idx];
+    const char *e = getenv("TEMP");
+    if (!e || !e[0]) e = getenv("TMPDIR");
+    return (e && e[0]) ? e : ".";
+}
+
 int main(int argc, char **argv)
 {
     const char *wad = argc > 1 ? argv[1] : "freedoom1.wad";
     const char *ckpt = argc > 2 ? argv[2] : "Baseline-A-ep35-weights.gnck";
+    const char *tmp_root = test_tmp_root(argc, argv, 3);
+    char dir_main[512], dir_rb[512], rb_jrn[600], rb_ckpt[600];
+    snprintf(dir_main, sizeof dir_main, "%s/m5_reg_test_main", tmp_root);
+    snprintf(dir_rb, sizeof dir_rb, "%s/m5_reg_test_rb", tmp_root);
+    snprintf(rb_jrn, sizeof rb_jrn, "%s/genesis-doom-journal.txt", dir_rb);
+    snprintf(rb_ckpt, sizeof rb_ckpt, "%s/genesis-doom-weights.gnck", dir_rb);
     int fails = 0;
 
     if (gd_doom_open(wad, 1) != 0) {
@@ -157,7 +171,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    gd_learner_t *L = gd_learner_create("/tmp/m5_reg_test_main", 1, 20261219u);
+    gd_learner_t *L = gd_learner_create(dir_main, 1, 20261219u);
     gd_learner_configure(L, GD_ARM_M4, WANDER_ARM_W4, 1.0f);
     if (gd_learner_load_weights(L, ckpt) != 0) {
         fprintf(stderr, "WARN: could not load %s, using init weights\n", ckpt);
@@ -279,8 +293,8 @@ int main(int argc, char **argv)
     if (!c5_pass) fails++;
 
     /* ---- CHECK 6: M5.4 Rollback restoration (weights + M3 baseline) & telemetry & hash chain ---- */
-    system("rm -rf /tmp/m5_reg_test_rb");
-    gd_learner_t *LR = gd_learner_create("/tmp/m5_reg_test_rb", 1, 20261219u);
+    remove(rb_jrn); remove(rb_ckpt);
+    gd_learner_t *LR = gd_learner_create(dir_rb, 1, 20261219u);
     gd_learner_configure(LR, GD_ARM_M4, WANDER_ARM_W4, 1.0f);
     gd_learner_set_eval(LR, forced_rb_eval, NULL);
     gd_learner_load_weights(LR, ckpt);
