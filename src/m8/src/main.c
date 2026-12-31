@@ -30,7 +30,7 @@ typedef struct {
     m6_config_t m6;
     int pickup_shaping; /* --pickup-shaping: OFF by default; pixel-HUD pickup bonus for training reward only */
     int wad_explicit;
-    /* M7 options (all OFF by default; all-OFF is bit-exact M6) */
+    /* M7 options (all OFF by default; all-OFF leaves M7 scoring and logging off) */
     int m7_intrinsic_recal;  /* --m7-intrinsic-recal */
     int m7_heldout_eval;     /* --m7-heldout-eval */
     int heldout_seeds;       /* --heldout-seeds N (default 4) */

@@ -1,8 +1,10 @@
 /* m7_regression_test.c - Project CARL M7 verification suite.
- * Checks all-OFF parity with M6, intrinsic reward recalibration, held-out
+ * Checks all-OFF repeatability of M8, intrinsic reward recalibration, held-out
  * evaluation seeds, persistent episode counters across restarts, and the
  * zero-engine-access rule for pixel_hud.o.
- * Usage: m7_regression_test [DOOM.WAD] [m7-binary] [m6-binary] */
+ * Usage: m7_regression_test [DOOM.WAD] [m7-binary]
+ * Run from src/m8 or src/m8-priority1. The former optional third argument
+ * (an M6 binary) is accepted and ignored. */
 #include "genesis_doom.h"
 
 #include <math.h>
@@ -113,7 +115,7 @@ static int file_contains(const char *path, const char *needle)
     return found;
 }
 
-static const char *g_wad, *g_m7, *g_m6;
+static const char *g_wad, *g_m7;
 
 static void report(const char *name, int ok, const char *detail)
 {
@@ -243,33 +245,40 @@ static double csvd(const char *path, int row, const char *col)
     return csv_get(path, row, col, v, sizeof v) ? atof(v) : -1e30;
 }
 
-/* 1. All-OFF bit-exact parity vs M6 all-OFF */
+/* 1. All-OFF repeatability of the current M8 trainer.
+ * M8 is not bit-exact with M6: M8 resets the status-bar face state at every
+ * level start (vendor/hs-doom/src/doom/st_stuff.c), so evaluation does not
+ * depend on the previous episode; M6 carries that state across resets.
+ * Keep that reset and verify that two identical all-OFF M8 runs agree. */
 static void test_parity(void)
 {
     char cmd[2048], a[160], b[160], detail[512];
-    char sha6[160], sha7[160];
+    char sha1[160], sha2[160];
     int same = 1;
-    clean_tmp((const char *const[]){ "m7_reg_m6off", "m7_reg_m7off" }, 2);
-    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m6, g_wad, tp("m7_reg_m6off"), tp("m7_reg_m6off.log"));
-    run(cmd);
+    clean_tmp((const char *const[]){ "m7_reg_m7off", "m7_reg_m7off_repeat" }, 2);
     snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_m7off"), tp("m7_reg_m7off.log"));
-    run(cmd);
-    file_sha256(tp("m7_reg_m6off/genesis-doom-weights.gnck"), sha6, sizeof sha6);
-    file_sha256(tp("m7_reg_m7off/genesis-doom-weights.gnck"), sha7, sizeof sha7);
+    int rc1 = run(cmd);
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_m7off_repeat"), tp("m7_reg_m7off_repeat.log"));
+    int rc2 = run(cmd);
+    file_sha256(tp("m7_reg_m7off/genesis-doom-weights.gnck"), sha1, sizeof sha1);
+    file_sha256(tp("m7_reg_m7off_repeat/genesis-doom-weights.gnck"), sha2, sizeof sha2);
     for (int r = 1; r <= 2; r++) {
-        if (!csv_get(tp("m7_reg_m6off/episodes.csv"), r, "ep_comp", a, sizeof a) ||
-            !csv_get(tp("m7_reg_m7off/episodes.csv"), r, "ep_comp", b, sizeof b) || strcmp(a, b)) same = 0;
+        if (!csv_get(tp("m7_reg_m7off/episodes.csv"), r, "ep_comp", a, sizeof a) ||
+            !csv_get(tp("m7_reg_m7off_repeat/episodes.csv"), r, "ep_comp", b, sizeof b) || strcmp(a, b)) same = 0;
     }
     {
-        /* all-OFF keeps the M6 CSV layout: 91 columns, no M7 columns */
-        FILE *f = fopen(tp("m7_reg_m7off/episodes.csv"), "r");
-        char line[16384];
-        if (f && fgets(line, sizeof line, f)) { if (strstr(line, "m7_")) same = 0; }
-        if (f) fclose(f);
+        /* all-OFF keeps the original CSV layout: 91 columns, no M7 columns */
+        const char *logs[2] = { "m7_reg_m7off/episodes.csv", "m7_reg_m7off_repeat/episodes.csv" };
+        for (int i = 0; i < 2; i++) {
+            FILE *f = fopen(tp(logs[i]), "r");
+            char line[16384];
+            if (!f || !fgets(line, sizeof line, f) || strstr(line, "m7_")) same = 0;
+            if (f) fclose(f);
+        }
     }
-    snprintf(detail, sizeof detail, "weights M6 %.16s M7 %.16s, ep_comp identical=%d",
-             sha6, sha7, same);
-    report("M7.1 All-OFF-Bit-Exact-Parity-vs-M6", sha6[0] && !strcmp(sha6, sha7) && same, detail);
+    snprintf(detail, sizeof detail, "rc=%d/%d; M8 weights %.16s and %.16s, ep_comp identical=%d",
+             rc1, rc2, sha1, sha2, same);
+    report("M7.1 All-OFF-Bit-Exact-Repeatability", rc1 == 0 && rc2 == 0 && sha1[0] && !strcmp(sha1, sha2) && same, detail);
 }
 
 /* 2. Intrinsic recalibration */
@@ -702,7 +711,6 @@ int main(int argc, char **argv)
 {
     g_wad = argc > 1 ? argv[1] : "DOOM.WAD";
     g_m7 = argc > 2 ? argv[2] : "build/linux/hs_doom_genesis_m7";
-    g_m6 = argc > 3 ? argv[3] : "../project-marine-m6/build/linux/hs_doom_genesis_m6";
     init_tmp_root();
     printf("=== Project CARL M7 Regression Suite ===\nWAD: %s\n", g_wad);
     test_parity();
