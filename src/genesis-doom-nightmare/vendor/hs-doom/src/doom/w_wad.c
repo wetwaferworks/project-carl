@@ -36,7 +36,13 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <alloca.h>
+#ifndef O_BINARY
+#ifdef _O_BINARY
+#define O_BINARY		_O_BINARY
+#else
 #define O_BINARY		0
+#endif
+#endif
 #endif
 
 #include "doomtype.h"
@@ -183,21 +189,33 @@ void W_AddFile (char *filename)
 	    I_Error ("Wad buffer doesn't have IWAD or PWAD id\n");
 	header.numlumps = LONG(header.numlumps);
 	header.infotableofs = LONG(header.infotableofs);
-	length = header.numlumps * (int)sizeof(filelump_t);
-	fileinfo = (filelump_t *)alloca(length);
-	if ((size_t)header.infotableofs + (size_t)length > g_hs_mem_wad_len)
+	if (header.numlumps < 0 || header.infotableofs < 0
+	    || (size_t)header.numlumps > g_hs_mem_wad_len / sizeof(filelump_t))
 	    I_Error ("Wad buffer directory out of bounds\n");
-	memcpy(fileinfo, g_hs_mem_wad + header.infotableofs, (size_t)length);
-	numlumps += header.numlumps;
-	lumpinfo = realloc (lumpinfo, numlumps*sizeof(lumpinfo_t));
-	if (!lumpinfo) I_Error ("Couldn't realloc lumpinfo");
-	lump_p = &lumpinfo[startlump];
-	for (i=(unsigned)startlump ; i<(unsigned)numlumps ; i++,lump_p++, fileinfo++)
 	{
-	    lump_p->handle = HS_MEM_WAD_HANDLE;
-	    lump_p->position = LONG(fileinfo->filepos);
-	    lump_p->size = LONG(fileinfo->size);
-	    strncpy (lump_p->name, fileinfo->name, 8);
+	    size_t dir_bytes = (size_t)header.numlumps * sizeof(filelump_t);
+	    filelump_t *dir_buf = NULL;
+	    if ((size_t)header.infotableofs > g_hs_mem_wad_len
+	        || dir_bytes > g_hs_mem_wad_len - (size_t)header.infotableofs)
+	        I_Error ("Wad buffer directory out of bounds\n");
+	    if (dir_bytes > 0) {
+	        dir_buf = (filelump_t *)malloc(dir_bytes);
+	        if (!dir_buf) I_Error ("Couldn't allocate WAD directory buffer\n");
+	        memcpy(dir_buf, g_hs_mem_wad + header.infotableofs, dir_bytes);
+	    }
+	    fileinfo = dir_buf;
+	    numlumps += header.numlumps;
+	    lumpinfo = realloc (lumpinfo, numlumps*sizeof(lumpinfo_t));
+	    if (!lumpinfo) { free(dir_buf); I_Error ("Couldn't realloc lumpinfo"); }
+	    lump_p = &lumpinfo[startlump];
+	    for (i=(unsigned)startlump ; i<(unsigned)numlumps ; i++,lump_p++, fileinfo++)
+	    {
+	        lump_p->handle = HS_MEM_WAD_HANDLE;
+	        lump_p->position = LONG(fileinfo->filepos);
+	        lump_p->size = LONG(fileinfo->size);
+	        strncpy (lump_p->name, fileinfo->name, 8);
+	    }
+	    free(dir_buf);
 	}
 	return;
     }
@@ -223,7 +241,12 @@ void W_AddFile (char *filename)
     else 
     {
 	// WAD file
-	read (handle, &header, sizeof(header));
+	int filelen = hs_filelength(handle);
+	size_t dir_bytes;
+	filelump_t *dir_buf = NULL;
+	if (filelen < (int)sizeof(header)
+	    || read (handle, &header, sizeof(header)) != (int)sizeof(header))
+	    I_Error ("Wad file %s truncated header\n", filename);
 	if (strncmp(header.identification,"IWAD",4))
 	{
 	    // Homebrew levels?
@@ -237,11 +260,45 @@ void W_AddFile (char *filename)
 	}
 	header.numlumps = LONG(header.numlumps);
 	header.infotableofs = LONG(header.infotableofs);
-	length = header.numlumps*sizeof(filelump_t);
-	fileinfo = alloca (length);
-	lseek (handle, header.infotableofs, SEEK_SET);
-	read (handle, fileinfo, length);
+	if (header.numlumps < 0 || header.infotableofs < 0
+	    || (size_t)header.numlumps > (size_t)filelen / sizeof(filelump_t))
+	    I_Error ("Wad file %s directory out of bounds\n", filename);
+	dir_bytes = (size_t)header.numlumps * sizeof(filelump_t);
+	if ((size_t)header.infotableofs > (size_t)filelen
+	    || dir_bytes > (size_t)filelen - (size_t)header.infotableofs)
+	    I_Error ("Wad file %s directory out of bounds\n", filename);
+	if (dir_bytes > 0) {
+	    dir_buf = (filelump_t *)malloc(dir_bytes);
+	    if (!dir_buf)
+	        I_Error ("Couldn't allocate WAD directory buffer\n");
+	    if (lseek (handle, header.infotableofs, SEEK_SET) == -1
+	        || read (handle, dir_buf, (unsigned int)dir_bytes) != (int)dir_bytes) {
+	        free(dir_buf);
+	        I_Error ("Wad file %s truncated directory\n", filename);
+	    }
+	}
+	fileinfo = dir_buf;
 	numlumps += header.numlumps;
+
+	// Fill in lumpinfo
+	lumpinfo = realloc (lumpinfo, numlumps*sizeof(lumpinfo_t));
+	if (!lumpinfo) {
+	    free(dir_buf);
+	    I_Error ("Couldn't realloc lumpinfo");
+	}
+	lump_p = &lumpinfo[startlump];
+	storehandle = reloadname ? -1 : handle;
+	for (i=startlump ; i<numlumps ; i++,lump_p++, fileinfo++)
+	{
+	    lump_p->handle = storehandle;
+	    lump_p->position = LONG(fileinfo->filepos);
+	    lump_p->size = LONG(fileinfo->size);
+	    strncpy (lump_p->name, fileinfo->name, 8);
+	}
+	free(dir_buf);
+	if (reloadname)
+	    close (handle);
+	return;
     }
 
     
