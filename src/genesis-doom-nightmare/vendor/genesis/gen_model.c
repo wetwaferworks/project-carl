@@ -350,11 +350,12 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
          * process is writing or one left by an earlier crash; the next
          * counter is tried instead. */
         FILE *opened = NULL;
-        for (unsigned attempt = 0; attempt < 32 && !opened; attempt++) {
+        for (unsigned attempt = 0; attempt < 32; attempt++) {
             int n = snprintf(tmp, sizeof tmp, "%s.%lu.%lu.%u.tmp", path,
                              (unsigned long)getpid(), ++gen_ckpt_seq, attempt);
-            if (n < 0 || (size_t)n >= sizeof tmp) return -1;
+            if (n < 0 || (size_t)n >= sizeof tmp) break;
             opened = fopen(tmp, "wxb");
+            if (opened) break;
         }
         if (!opened) return -1;
         f = opened;
