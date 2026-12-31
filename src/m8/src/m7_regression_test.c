@@ -440,10 +440,19 @@ static void test_nm(void)
     char syms[300] = "";
     size_t used = 0;
     int ok = 1, seen = 0;
+    /* Prefer the object built for the platform running this test. A different
+     * platform's object is used only when the native one is absent. */
+#ifdef _WIN32
+    const char *obj = "build/win/pixel_hud.o";
+    const char *other = "build/linux/pixel_hud.o";
+#else
     const char *obj = "build/linux/pixel_hud.o";
+    const char *other = "build/win/pixel_hud.o";
+#endif
     FILE *probe = fopen(obj, "rb");
     if (probe) fclose(probe);
-    else obj = "build/win/pixel_hud.o";
+    else obj = other;
+
     char nmcmd[160];
     snprintf(nmcmd, sizeof nmcmd, "nm -u %s", obj);
     FILE *p = popen(nmcmd, "r");
@@ -717,9 +726,7 @@ static void test_affect_fresh_ckpt(void)
     char t1[64] = "", cov[64] = "";
     int logged = csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_top1", t1, sizeof t1);
     csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_coverage", cov, sizeof cov);
-    clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
-    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
-    /* use M7's own copy of the baseline checkpoint (same M6-schema file) */
+    /* The repository holds the M6-schema baseline checkpoint. */
     clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
     snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights ../../weights/Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     int rc3 = run(cmd);
