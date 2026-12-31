@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 struct gen_u16state {
 	uint8_t *codes[GEN_FAM_COUNT];	/* ngr * GROUP uint16 codes, LE */
@@ -424,6 +425,12 @@ int gen_u16state_load(gen_u16state *s, const char *path)
 			{
 				unsigned c = (unsigned)gp[2 * k] | ((unsigned)gp[2 * k + 1] << 8);
 				if(c > 2u * (unsigned)GEN_UDEC16_HMAX) ok = 0;
+				else
+				{
+					/* A finite scale can still decode to infinity. */
+					float v = (float)((int)c - GEN_UDEC16_HMAX) * (tmp->scales[fam][g] / 100.f);
+					if(!isfinite(v)) ok = 0;
+				}
 			}
 		}
 	}
@@ -463,12 +470,15 @@ int gen_u16state_save(const gen_u16state *s, const void *extra,
 	GEN_ASSERT(s != NULL && path != NULL);
 	GEN_ASSERT(extra != NULL || extra_len == 0);
 	if(!tmp) return -1;
-	/* Exclusive create ("wxb"): a temporary file that already exists,
-	 * for example one being written by another process, is never
-	 * truncated; the next sequence number is tried instead. */
-	/* Process-distinct name plus exclusive create, as in gen_checkpoint_save. */
-	snprintf(tmp, plen + 64, "%s.%lu.%p.tmp", path, ++gen_u16_ckpt_seq, (const void *)&gen_u16_ckpt_seq);
-	FILE *f = fopen(tmp, "wxb");
+	/* Process id, sequence and retry counter, as in gen_checkpoint_save.
+	 * Exclusive create never truncates an existing temporary file. */
+	FILE *f = NULL;
+	for(unsigned attempt = 0; attempt < 32 && !f; attempt++)
+	{
+		snprintf(tmp, plen + 64, "%s.%lu.%lu.%u.tmp", path,
+			 (unsigned long)getpid(), ++gen_u16_ckpt_seq, attempt);
+		f = fopen(tmp, "wxb");
+	}
 	if(!f)
 	{
 		free(tmp);

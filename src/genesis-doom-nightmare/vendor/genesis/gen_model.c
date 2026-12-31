@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* ---------------- RNG: splitmix64 ---------------- */
 
@@ -341,18 +342,23 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
     if (!gen_model_all_finite(m)) return -1;
+    FILE *f = NULL;
     {
-        /* The name carries this process's sequence number and the
-         * address of a static object, which differs between processes.
-         * Exclusive create ("wxb") never truncates a temporary file
-         * that already exists, for example one another process is
-         * writing; a collision fails the save and keeps the previous
-         * checkpoint. */
-        int n = snprintf(tmp, sizeof tmp, "%s.%lu.%p.tmp", path, ++gen_ckpt_seq, (const void *)&gen_ckpt_seq);
-        if (n < 0 || (size_t)n >= sizeof tmp) return -1;
+        /* The name carries the process id, a sequence number and a
+         * retry counter. Exclusive create ("wxb") never truncates a
+         * temporary file that already exists, for example one another
+         * process is writing or one left by an earlier crash; the next
+         * counter is tried instead. */
+        FILE *opened = NULL;
+        for (unsigned attempt = 0; attempt < 32 && !opened; attempt++) {
+            int n = snprintf(tmp, sizeof tmp, "%s.%lu.%lu.%u.tmp", path,
+                             (unsigned long)getpid(), ++gen_ckpt_seq, attempt);
+            if (n < 0 || (size_t)n >= sizeof tmp) return -1;
+            opened = fopen(tmp, "wxb");
+        }
+        if (!opened) return -1;
+        f = opened;
     }
-    FILE *f = fopen(tmp, "wxb");
-    if (!f) return -1;
     int rc = -1;
     uint32_t ver = GEN_CKPT_VERSION;
     uint64_t elen = (uint64_t)extra_len;
@@ -431,9 +437,13 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
         free(tmp);
         return -1;
     }
-    /* Exclusive create with a process-distinct name, as in gen_checkpoint_save. */
-    snprintf(tmp, plen + 64, "%s.%lu.%p.tmp", path, ++gen_ckpt_seq, (const void *)&gen_ckpt_seq);
-    FILE *f = fopen(tmp, "wxb");
+    /* Process id, sequence and retry counter, as in gen_checkpoint_save. */
+    FILE *f = NULL;
+    for (unsigned attempt = 0; attempt < 32 && !f; attempt++) {
+        snprintf(tmp, plen + 64, "%s.%lu.%lu.%u.tmp", path,
+                 (unsigned long)getpid(), ++gen_ckpt_seq, attempt);
+        f = fopen(tmp, "wxb");
+    }
     if (!f) {
         free(codes);
         free(scales);
