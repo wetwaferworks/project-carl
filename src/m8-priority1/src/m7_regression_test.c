@@ -685,7 +685,7 @@ static void test_affect_fresh_ckpt(void)
     snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     /* use M7's own copy of the baseline checkpoint (same M6-schema file) */
     clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
-    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights ../../weights/Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     int rc3 = run(cmd);
     int loaded = file_contains(tp("m7_reg_m6ck.log"), "loaded weights");
     char fresh_loaded_line = 0;
