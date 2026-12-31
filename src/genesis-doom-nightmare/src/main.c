@@ -8,6 +8,8 @@
 #include "genesis/gen_genesis.h"
 
 #include <stdio.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -36,7 +38,7 @@
 
 typedef struct {
     const char *wad, *save_dir, *preview;
-    int skill, episodes, scale, headless, threads, tpa, max_tics, fast, preview_at;
+    int skill, episodes, scale, headless, threads, tpa, max_tics, fast, preview_at, dir_mode;
 } gd_args;
 
 static const char *skill_name(int s)
@@ -141,7 +143,7 @@ typedef struct {
     gd_status_t st;
     int episode;         /* 1-based current */
     int finished;        /* episodes completed */
-    int done_all;
+    int done_all, fatal_err;
     int surv, since_decision, action;
     int32_t tok[GD_TOKENS], last_tok[GD_TOKENS];
     int prev_health, prev_kills, prev_x, prev_y, have_prev;
@@ -163,13 +165,19 @@ typedef struct {
 
 extern int gd_doom_player_xy(int *x, int *y);
 
-static void sim_start_episode(gd_sim *S)
+static int sim_start_episode(gd_sim *S)
 {
     GEN_ASSERT(S != NULL);
-    gd_doom_reset((uint32_t)S->episode);
+    if (gd_doom_reset((uint32_t)S->episode) != 0) {
+        fprintf(stderr, "gd_doom_reset failed at episode %d\n", S->episode);
+        S->fatal_err = 1;
+        S->done_all = 1;
+        return -1;
+    }
     S->surv = 0; S->since_decision = 0; S->ep_reward = 0; S->have_prev = 0;
     S->action = GD_WAIT;
     GEN_ASSERT(S->action == GD_WAIT && S->surv == 0);
+    return 0;
 }
 
 static void sim_end_episode(gd_sim *S, const char *why)
@@ -206,7 +214,11 @@ static void sim_tic(gd_sim *S)
         S->action = gd_learner_act(S->L, S->tok, &S->st, 1);
         GEN_ASSERT(S->action >= 0 && S->action < GD_NACTIONS);
     }
-    gd_doom_tic(gd_action_pad(S->action));
+    if (gd_doom_tic(gd_action_pad(S->action)) != 0) {
+        S->fatal_err = 1;
+        S->done_all = 1;
+        return;
+    }
     S->surv++; S->total_tics++;
     S->since_decision++;
     gd_doom_state(&d);
@@ -254,12 +266,31 @@ static void compose(gd_sim *S, gd_canvas_t *c, int scale)
     gd_render_panel(c, dw, 0, GD_PANEL_W, dh, &S->st, S->a.threads, S->a.wad, S->tics_per_sec);
 }
 
+static int parse_int(const char *flag, const char *val, int min_v, int max_v)
+{
+    char *end = NULL;
+    long v;
+    if (!val || val[0] == '\0') {
+        fprintf(stderr, "invalid integer for %s: empty\n", flag);
+        exit(2);
+    }
+    errno = 0;
+    v = strtol(val, &end, 10);
+    if (errno != 0 || !end || *end != '\0' || v < (long)min_v || v > (long)max_v) {
+        fprintf(stderr, "invalid integer for %s: '%s' (expected %d..%d)\n",
+                flag, val, min_v, max_v);
+        exit(2);
+    }
+    return (int)v;
+}
+
 static void parse(int argc, char **argv, gd_args *a)
 {
     GEN_ASSERT(a != NULL && argv != NULL && argc >= 1);
     memset(a, 0, sizeof *a);
     a->wad = "freedoom1.wad"; a->save_dir = "runs";
     a->skill = 1; a->episodes = 10; a->scale = 1; a->tpa = 4; a->max_tics = 2100; a->preview_at = 400;
+    a->dir_mode = GD_DIR_STRICT;
 #ifdef _WIN32
     a->threads = 10;
 #else
@@ -269,25 +300,25 @@ static void parse(int argc, char **argv, gd_args *a)
         const char *k = argv[i];
         int has = i + 1 < argc;
         if (!strcmp(k, "--wad") && has) a->wad = argv[++i];
-        else if (!strcmp(k, "--skill") && has) a->skill = atoi(argv[++i]);
-        else if (!strcmp(k, "--episodes") && has) a->episodes = atoi(argv[++i]);
-        else if (!strcmp(k, "--scale") && has) a->scale = atoi(argv[++i]);
+        else if (!strcmp(k, "--skill") && has) a->skill = parse_int(k, argv[++i], 1, 5);
+        else if (!strcmp(k, "--episodes") && has) a->episodes = parse_int(k, argv[++i], 0, 1000000);
+        else if (!strcmp(k, "--scale") && has) a->scale = parse_int(k, argv[++i], 1, 2);
         else if (!strcmp(k, "--headless")) a->headless = 1;
         else if (!strcmp(k, "--save-dir") && has) a->save_dir = argv[++i];
-        else if (!strcmp(k, "--threads") && has) a->threads = atoi(argv[++i]);
-        else if (!strcmp(k, "--tics-per-action") && has) a->tpa = atoi(argv[++i]);
-        else if (!strcmp(k, "--max-tics") && has) a->max_tics = atoi(argv[++i]);
+        else if (!strcmp(k, "--resume")) a->dir_mode = GD_DIR_RESUME;
+        else if (!strcmp(k, "--overwrite")) a->dir_mode = GD_DIR_OVERWRITE;
+        else if (!strcmp(k, "--threads") && has) a->threads = parse_int(k, argv[++i], 1, GD_THREADS_MAX);
+        else if (!strcmp(k, "--tics-per-action") && has) a->tpa = parse_int(k, argv[++i], 1, 1000);
+        else if (!strcmp(k, "--max-tics") && has) a->max_tics = parse_int(k, argv[++i], 1, 10000000);
         else if (!strcmp(k, "--fast")) a->fast = 1;
         else if (!strcmp(k, "--preview") && has) a->preview = argv[++i];
-        else if (!strcmp(k, "--preview-at") && has) a->preview_at = atoi(argv[++i]);
+        else if (!strcmp(k, "--preview-at") && has) a->preview_at = parse_int(k, argv[++i], 1, 200000);
         else { fprintf(stderr, "unknown or incomplete flag: %s\n", k); exit(2); }
     }
-    if (a->skill < 1) a->skill = 1;
-    if (a->skill > 5) a->skill = 5;
-    if (a->scale != 2) a->scale = 1;
-    if (a->threads < 1) a->threads = 1;
-    if (a->threads > GD_THREADS_MAX) a->threads = GD_THREADS_MAX;
-    if (a->tpa < 1) a->tpa = 1;
+    if (strlen(a->save_dir) == 0 || strlen(a->save_dir) >= 480) {
+        fprintf(stderr, "invalid --save-dir path length\n");
+        exit(2);
+    }
     GEN_ASSERT(a->skill >= 1 && a->skill <= 5);
     GEN_ASSERT(a->scale == 1 || a->scale == 2);
     GEN_ASSERT(a->threads >= 1 && a->threads <= GD_THREADS_MAX);
@@ -305,12 +336,12 @@ static int sim_init(gd_sim *S, gd_args *a)
     memset(S, 0, sizeof *S);
     S->a = *a;
     if (gd_doom_open(a->wad, a->skill) != 0) return -1;
-    S->L = gd_learner_create(a->save_dir, a->threads, 20261219u);
+    S->L = gd_learner_create_ex(a->save_dir, a->threads, 20261219u, a->dir_mode);
     if (S->L) gd_learner_status(S->L, &S->st);
     if (!S->L) return -1;
     S->episode = 1;
     S->t0 = now_s();
-    sim_start_episode(S);
+    if (sim_start_episode(S) != 0) return -1;
     printf("Genesis Doom: wad %s, skill %d (%s), threads %d, episodes %d, Genesis params %lu\n",
            a->wad, a->skill, skill_name(a->skill), a->threads, a->episodes, (unsigned long)S->st.params);
     GEN_ASSERT(S->L != NULL && S->episode == 1);
@@ -337,6 +368,7 @@ static void summary(gd_sim *S)
     if (k) printf("mean episode reward first %d: %.2f, last %d: %.2f\n", k, f / k, k, l / k);
     printf("dreams: %d, KEEP %d, ROLLBACK %d, ABORT %d, dream time %.2f s\n", S->st.dreams, S->st.keeps, S->st.rollbacks, S->st.aborts, gd_learner_train_seconds(S->L));
     printf("journal: %s -> %s (head %.16s)\n", gd_learner_journal_path(S->L), gd_learner_verify_journal(S->L) == 0 ? "VERIFIED" : "BROKEN", S->st.journal_head);
+    gd_learner_save_checkpoint(S->L);
     printf("weights digest: %s\n", S->st.weights_digest);
 }
 
@@ -370,6 +402,7 @@ static int run_headless(gd_sim *S)
     /* GZ-06: completion returns 0; ceiling exhaustion returns
      * GD_EXIT_TIC_CEILING, so the two endings are distinguishable
      * from outside the process. */
+    if (S->fatal_err) return 1;
     return S->done_all ? 0 : GD_EXIT_TIC_CEILING;
 }
 
@@ -443,6 +476,7 @@ static int run_window(gd_sim *S)
     resize_window(h);
     ShowWindow(h, SW_SHOWNOACTIVATE);
     double next = now_s();
+    double next_draw = 0.0;
     int quit = 0;
     while (!quit) {
         MSG msg;
@@ -451,18 +485,21 @@ static int run_window(gd_sim *S)
             TranslateMessage(&msg); DispatchMessage(&msg);
         }
         if (!quit) {
+            double t = now_s();
             if (!g_paused && !S->done_all) {
-                double t = now_s();
                 if (S->a.fast) { for (int i = 0; i < 8; i++) sim_tic(S); }
                 else if (t >= next) { sim_tic(S); next += 1.0 / 35.0; if (next < t - 0.2) next = t; }
             }
-            present(h);
+            if ((!g_paused || next_draw == 0.0) && t >= next_draw) {
+                present(h);
+                next_draw = t + (1.0 / 30.0);
+            }
             sleep_ms(S->a.fast ? 1 : 5);
         }
     }
     GEN_ASSERT(quit == 1);
     summary(S);
-    return 0;
+    return S->fatal_err ? 1 : 0;
 }
 #endif
 
