@@ -287,6 +287,7 @@ static void test_intrinsic(void)
     char cmd[2048], detail[600];
     double off_i[3], on_i[3], leg[3], raw[3];
     int no_flat_cap = 1, invariant = 1, distinct;
+    int models_differ = 0, parent_checked = 0;
     clean_tmp((const char *const[]){ "m7_reg_recal", "m7_reg_recal_off" }, 2);
     snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_recal_off"), tp("m7_reg_recal_off.log"));
     run(cmd);
@@ -300,14 +301,40 @@ static void test_intrinsic(void)
         if (fabs(on_i[r - 1] - 8.0) < 1e-6 || on_i[r - 1] >= 6.0) no_flat_cap = 0;
         if (fabs(leg[r - 1] - off_i[r - 1]) > 1e-3) no_flat_cap = 0; /* legacy path unchanged underneath */
         if (fabs(csvd(tp("m7_reg_recal/episodes.csv"), r, "ep_comp") - csvd(tp("m7_reg_recal_off/episodes.csv"), r, "ep_comp")) > 1e-6) invariant = 0;
-        if (fabs(csvd(tp("m7_reg_recal/episodes.csv"), r, "parent_eval_comp") - csvd(tp("m7_reg_recal_off/episodes.csv"), r, "parent_eval_comp")) > 1e-6) invariant = 0;
+        /* Recalibration changes training rewards and can therefore change which
+         * learning updates are accepted. Both modes start from the same model.
+         * Require equal parent scores in the first episode and in every later
+         * episode whose preceding episode ended with the same committed weights.
+         * Once the committed models differ, the parent scores describe different
+         * models; still require both scores to be present. */
+        {
+            char woff[160], won[160], poff[64], pon[64];
+            int have = csv_get(tp("m7_reg_recal/episodes.csv"), r, "parent_eval_comp", pon, sizeof pon)
+                    && csv_get(tp("m7_reg_recal_off/episodes.csv"), r, "parent_eval_comp", poff, sizeof poff);
+            if (!have || !isfinite(atof(pon)) || !isfinite(atof(poff))) invariant = 0;
+            if (r > 1) {
+                if (!csv_get(tp("m7_reg_recal/episodes.csv"), r - 1, "weights_sha256", won, sizeof won) ||
+                    !csv_get(tp("m7_reg_recal_off/episodes.csv"), r - 1, "weights_sha256", woff, sizeof woff))
+                    invariant = 0;
+                else if (strcmp(won, woff) != 0)
+                    models_differ = 1;
+                else
+                    models_differ = 0;
+            }
+            if (!models_differ && have) {
+                parent_checked++;
+                if (fabs(atof(pon) - atof(poff)) > 1e-6) invariant = 0;
+            }
+            if (csvd(tp("m7_reg_recal/episodes.csv"), r, "eval_digest_mismatches") != 0 ||
+                csvd(tp("m7_reg_recal_off/episodes.csv"), r, "eval_digest_mismatches") != 0) invariant = 0;
+        }
         /* cand_eval_comp scores the dream candidate, whose weights legitimately
          * change when the training reward is recalibrated; it is reported, not gated. */
     }
     distinct = fabs(on_i[0] - on_i[1]) > 1e-3 && fabs(on_i[1] - on_i[2]) > 1e-3 && fabs(on_i[0] - on_i[2]) > 1e-3;
     snprintf(detail, sizeof detail,
-             "OFF intrinsic %.3f/%.3f/%.3f; recal %.3f/%.3f/%.3f (uncapped %.3f/%.3f/%.3f); no flat 8.000 cap=%d; distinct=%d; ep_comp invariant=%d",
-             off_i[0], off_i[1], off_i[2], on_i[0], on_i[1], on_i[2], raw[0], raw[1], raw[2], no_flat_cap, distinct, invariant);
+             "OFF intrinsic %.3f/%.3f/%.3f; recal %.3f/%.3f/%.3f (uncapped %.3f/%.3f/%.3f); no flat 8.000 cap=%d; distinct=%d; ep_comp and shared-model parent invariant=%d (parent episodes checked=%d)",
+             off_i[0], off_i[1], off_i[2], on_i[0], on_i[1], on_i[2], raw[0], raw[1], raw[2], no_flat_cap, distinct, invariant, parent_checked);
     printf("       ep_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f; parent_eval_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f; cand_eval_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f\n",
            csvd(tp("m7_reg_recal_off/episodes.csv"), 1, "ep_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 2, "ep_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 3, "ep_comp"),
            csvd(tp("m7_reg_recal/episodes.csv"), 1, "ep_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 2, "ep_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 3, "ep_comp"),
