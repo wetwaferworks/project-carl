@@ -123,8 +123,15 @@ static void report(const char *name, int ok, const char *detail)
 
 static int run(const char *cmd)
 {
-    int rc = system(cmd);
-    return rc;
+#ifdef _WIN32
+    /* cmd.exe strips the outer quotes when a command has more than two
+     * quotes, so run the quoted command through cmd /s /c. */
+    char wrapped[4200];
+    snprintf(wrapped, sizeof wrapped, "cmd /s /c \"%s\"", cmd);
+    return system(wrapped);
+#else
+    return system(cmd);
+#endif
 }
 
 /* Read one CSV column value from data row `row` (1-based) by column name. */
@@ -243,9 +250,9 @@ static void test_parity(void)
     char sha6[160], sha7[160];
     int same = 1;
     clean_tmp((const char *const[]){ "m7_reg_m6off", "m7_reg_m7off" }, 2);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m6, g_wad, tp("m7_reg_m6off"), tp("m7_reg_m6off.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m6, g_wad, tp("m7_reg_m6off"), tp("m7_reg_m6off.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_m7off"), tp("m7_reg_m7off.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_m7off"), tp("m7_reg_m7off.log"));
     run(cmd);
     file_sha256(tp("m7_reg_m6off/genesis-doom-weights.gnck"), sha6, sizeof sha6);
     file_sha256(tp("m7_reg_m7off/genesis-doom-weights.gnck"), sha7, sizeof sha7);
@@ -272,9 +279,9 @@ static void test_intrinsic(void)
     double off_i[3], on_i[3], leg[3], raw[3];
     int no_flat_cap = 1, invariant = 1, distinct;
     clean_tmp((const char *const[]){ "m7_reg_recal", "m7_reg_recal_off" }, 2);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_recal_off"), tp("m7_reg_recal_off.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_recal_off"), tp("m7_reg_recal_off.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-intrinsic-recal > %s 2>&1", g_m7, g_wad, tp("m7_reg_recal"), tp("m7_reg_recal.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-intrinsic-recal > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_recal"), tp("m7_reg_recal.log"));
     run(cmd);
     for (int r = 1; r <= 3; r++) {
         off_i[r - 1] = csvd(tp("m7_reg_recal_off/episodes.csv"), r, "reward_intrinsic");
@@ -324,7 +331,7 @@ static void test_heldout(void)
     int logged = 1;
     const unsigned long base = 0xC7E10000UL;
     clean_tmp((const char *const[]){ "m7_reg_held" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-heldout-eval --heldout-seeds 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_held"), tp("m7_reg_held.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-heldout-eval --heldout-seeds 4 > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_held"), tp("m7_reg_held.log"));
     run(cmd);
     for (int r = 1; r <= 2; r++) {
         if (!csv_get(tp("m7_reg_held/episodes.csv"), r, "heldout_eval_digest", v, sizeof v) || strlen(v) != 16) logged = 0;
@@ -359,9 +366,9 @@ static void test_persist(void)
     long seeds[16];
     int n, headers, rows, resumed, fresh = 1, target_stop;
     clean_tmp((const char *const[]){ "m7_reg_persist" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p1.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --episodes 2 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p1.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p2.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p2.log"));
     run(cmd);
     n = csv_seeds(tp("m7_reg_persist/episodes.csv"), seeds, 16);
     headers = csv_header_count(tp("m7_reg_persist/episodes.csv"));
@@ -372,7 +379,7 @@ static void test_persist(void)
         for (int j = 0; j < i; j++) if (seeds[i] == seeds[j]) fresh = 0;
     }
     /* third launch: cumulative target 4 already reached -> no new rows */
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p3.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --wad \"%s\" --save-dir \"%s\" --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > \"%s\" 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p3.log"));
     run(cmd);
     target_stop = csv_rows(tp("m7_reg_persist/episodes.csv")) == rows &&
                   file_contains(tp("m7_reg_p3.log"), "already reached");
@@ -393,11 +400,17 @@ static void test_nm(void)
 {
     char detail[400];
     static const char *const allowed[] = { "memset", "memcpy", "memmove", "strlen", "abs",
-                                           "fabs", "floor", "sqrt", "sqrtf", "__stack_chk_fail" };
+                                           "fabs", "floor", "sqrt", "sqrtf", "__stack_chk_fail", "___chkstk_ms" };
     char syms[300] = "";
     size_t used = 0;
     int ok = 1, seen = 0;
-    FILE *p = popen("nm -u build/linux/pixel_hud.o", "r");
+    const char *obj = "build/linux/pixel_hud.o";
+    FILE *probe = fopen(obj, "rb");
+    if (probe) fclose(probe);
+    else obj = "build/win/pixel_hud.o";
+    char nmcmd[160];
+    snprintf(nmcmd, sizeof nmcmd, "nm -u %s", obj);
+    FILE *p = popen(nmcmd, "r");
     if (!p) ok = 0;
     if (p) {
         char line[512];
@@ -585,7 +598,7 @@ static void test_handhold(void)
 
     char cmd[1200];
     clean_tmp((const char *const[]){ "m7_reg_hh" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir %s --arm m4 --wander w4 --sensory-all --m7-all --handhold-train %s --handhold-mix 0.25 --wad %s > %s 2>&1", g_m7, tp("m7_reg_hh"), demo, g_wad, tp("m7_reg_hh.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir \"%s\" --arm m4 --wander w4 --sensory-all --m7-all --handhold-train \"%s\" --handhold-mix 0.25 --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_hh"), demo, g_wad, tp("m7_reg_hh.log"));
     int rc = run(cmd);
     char act[64] = "", steps[64] = "", bs[64] = "", epc1[64] = "";
     int a_ok = csv_get(tp("m7_reg_hh/episodes.csv"), 2, "handhold_active", act, sizeof act);
@@ -594,7 +607,7 @@ static void test_handhold(void)
     csv_get(tp("m7_reg_hh/episodes.csv"), 2, "ep_comp", epc1, sizeof epc1);
     /* ep_comp invariance: same run without hand-hold */
     clean_tmp((const char *const[]){ "m7_reg_hh0" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir %s --arm m4 --wander w4 --sensory-all --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_hh0"), g_wad, tp("m7_reg_hh0.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir \"%s\" --arm m4 --wander w4 --sensory-all --m7-all --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_hh0"), g_wad, tp("m7_reg_hh0.log"));
     run(cmd);
     char epc0[64] = "", ev1[64] = "", ev0[64] = "";
     csv_get(tp("m7_reg_hh0/episodes.csv"), 2, "ep_comp", epc0, sizeof epc0);
@@ -603,7 +616,7 @@ static void test_handhold(void)
     csv_get(tp("m7_reg_hh0/episodes.csv"), 1, "ep_comp", ev0, sizeof ev0);
     /* bad magic rejected */
     FILE *bf = fopen(tp("m7_reg_hh_bad.m7hh"), "wb"); if (bf) { fwrite("XXXX0000", 1, 8, bf); fclose(bf); }
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --save-dir %s --handhold-train %s --wad %s > " DEVNULL " 2>&1", g_m7, tp("m7_reg_hhb"), tp("m7_reg_hh_bad.m7hh"), g_wad);
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --save-dir \"%s\" --handhold-train \"%s\" --wad \"%s\" > " DEVNULL " 2>&1", g_m7, tp("m7_reg_hhb"), tp("m7_reg_hh_bad.m7hh"), g_wad);
     int bad_rc = run(cmd);
 
     snprintf(detail, sizeof detail, "roundtrip=%d (steps=%d eps=%d), rc=%d active=%s loaded=%s batch_samples=%s, ep_comp ep1 (before any dream) %s vs %s, ep2 (after demo-assisted dream, may differ) %s vs %s, bad-magic rejected=%d",
@@ -659,20 +672,20 @@ static void test_affect_fresh_ckpt(void)
     /* trajectories unchanged: affect is telemetry only; two identical fresh runs match, and M6 checkpoint loads */
     char cmd[1200];
     clean_tmp((const char *const[]){ "m7_reg_fresh1" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_fresh1"), g_wad, tp("m7_reg_fresh1.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_fresh1"), g_wad, tp("m7_reg_fresh1.log"));
     int rc1 = run(cmd);
     clean_tmp((const char *const[]){ "m7_reg_fresh2" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_fresh2"), g_wad, tp("m7_reg_fresh2.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_fresh2"), g_wad, tp("m7_reg_fresh2.log"));
     int rc2 = run(cmd);
     int same = fresh_runs_match_except_journal();
     char t1[64] = "", cov[64] = "";
     int logged = csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_top1", t1, sizeof t1);
     csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_coverage", cov, sizeof cov);
     clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad %s > %s 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     /* use M7's own copy of the baseline checkpoint (same M6-schema file) */
     clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --load-weights Baseline-A-ep35-weights.gnck --wad %s > %s 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
+    snprintf(cmd, sizeof cmd, "\"%s\" --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir \"%s\" --arm m4 --wander w4 --m7-all --load-weights Baseline-A-ep35-weights.gnck --wad \"%s\" > \"%s\" 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     int rc3 = run(cmd);
     int loaded = file_contains(tp("m7_reg_m6ck.log"), "loaded weights");
     char fresh_loaded_line = 0;

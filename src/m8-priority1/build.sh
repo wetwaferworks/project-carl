@@ -28,6 +28,18 @@ gcc -std=gnu11 $CF $INC -c src/main.c -o build/linux/main.o
 gcc -o build/linux/hs_doom_genesis_m8 $CORE_OBJS build/linux/main.o -lm -lpthread -ldl
 echo "Built build/linux/hs_doom_genesis_m8"
 
+if [ -f tests/test_m8_modules.c ]; then
+  gcc -std=gnu11 $CF -Isrc -c tests/test_m8_modules.c -o build/linux/test_m8_modules.o
+  gcc -o build/linux/test_m8_modules build/linux/test_m8_modules.o build/linux/wander.o build/linux/goal_layer.o build/linux/handhold.o build/linux/sound_radar.o build/linux/pixel_hud.o build/linux/sensory_m6.o -lm
+  echo "Built build/linux/test_m8_modules"
+fi
+
+if [ -f tests/test_m8_runtime.c ]; then
+  gcc -std=gnu11 $CF $INC -c tests/test_m8_runtime.c -o build/linux/test_m8_runtime.o
+  gcc -o build/linux/test_m8_runtime build/linux/test_m8_runtime.o $CORE_OBJS -lm -lpthread -ldl
+  echo "Built build/linux/test_m8_runtime"
+fi
+
 if [ -f src/m6_regression_test.c ]; then
   gcc -std=gnu11 $CF $INC -c src/m6_regression_test.c -o build/linux/m6_regression_test.o
   gcc -o build/linux/m6_regression_test $CORE_OBJS build/linux/m6_regression_test.o -lm -lpthread -ldl
