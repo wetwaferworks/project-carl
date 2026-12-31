@@ -46,6 +46,16 @@ The window opens without taking focus (SW_SHOWNOACTIVATE).
 Checkpoints (genesis-doom-weights.gnck) and the journal (genesis-doom-journal.txt)
 are written only to --save-dir.
 
+Directory modes: a fresh launch refuses a --save-dir that already holds a run.
+--resume continues from the saved weights, and --overwrite replaces the previous
+run. --resume and --overwrite together are rejected. Resume restores the saved
+weights only: episode and dream counters, replay data, and random-generator state
+start again, so the first episode after a resume uses the episode-1 train/validation
+split. The UDEC16 trainer restores the stored codes and group scales, so resuming
+without a learning step leaves the checkpoint unchanged. --u16-headroom is optional
+and only affects a fresh UDEC16 grid; it is off by default.
+
+
 ## Contents
 - src/: the experiment (doom_env.c, learner.c, render.c, main.c, genesis_doom.h, win_compat.h, wincompat/)
 - vendor/: copies of Mjolnir Genesis and Mjolnir hash/common sources (MIT), the Bolt PCHIE

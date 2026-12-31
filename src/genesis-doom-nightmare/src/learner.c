@@ -144,6 +144,72 @@ static void par_body_run(par_task *task, int slot, int i)
 
 #ifdef _WIN32
 static DWORD WINAPI par_main(LPVOID p) { par_part *q = (par_part *)p; for (int i = q->lo; i < q->hi; i++) par_body_run(q->task, q->slot, i); return 0; }
+
+/* ---- reusable worker pool ----
+ * Workers are started once per learner and parked between dispatches,
+ * so a dream's many gradient waves no longer create and join threads
+ * for every wave. Each dispatch hands every worker the same part it
+ * would have received from CreateThread/pthread_create, so the work
+ * split, the slot assignment and the summation order are unchanged.
+ * If the pool cannot be started, or a dispatch comes from a learner
+ * that does not own it, par_for falls back to creating threads per
+ * dispatch exactly as before. */
+#define POOL_MAX (GD_THREADS_MAX - 1)
+static struct {
+    gd_learner_t *owner;
+    int n;                       /* parked workers */
+    volatile int stop;
+    par_part *part[POOL_MAX];
+    HANDLE th[POOL_MAX];
+    HANDLE go[POOL_MAX];
+    HANDLE done[POOL_MAX];
+} g_pool;
+
+static DWORD WINAPI pool_worker(LPVOID p)
+{
+    int k = (int)(intptr_t)p;
+    for (;;) {
+        WaitForSingleObject(g_pool.go[k], INFINITE);
+        if (g_pool.stop) return 0;
+        par_main(g_pool.part[k]);
+        SetEvent(g_pool.done[k]);
+    }
+}
+
+static void pool_stop(void)
+{
+    if (!g_pool.owner) return;
+    g_pool.stop = 1;
+    for (int k = 0; k < g_pool.n; k++) SetEvent(g_pool.go[k]);
+    for (int k = 0; k < g_pool.n; k++) {
+        WaitForSingleObject(g_pool.th[k], INFINITE);
+        CloseHandle(g_pool.th[k]);
+        CloseHandle(g_pool.go[k]);
+        CloseHandle(g_pool.done[k]);
+    }
+    memset(&g_pool, 0, sizeof g_pool);
+}
+
+static void pool_start(gd_learner_t *L)
+{
+    int want = L->threads - 1;
+    if (want > POOL_MAX) want = POOL_MAX;
+    pool_stop();
+    for (int k = 0; k < want; k++) {
+        g_pool.go[k] = CreateEvent(NULL, FALSE, FALSE, NULL);
+        g_pool.done[k] = CreateEvent(NULL, FALSE, FALSE, NULL);
+        if (g_pool.go[k] && g_pool.done[k])
+            g_pool.th[k] = CreateThread(NULL, 0, pool_worker, (LPVOID)(intptr_t)k, 0, NULL);
+        if (!g_pool.th[k]) {
+            g_pool.n = k;
+            g_pool.owner = L;
+            pool_stop();
+            return;
+        }
+        g_pool.n = k + 1;
+    }
+    g_pool.owner = want > 0 ? L : NULL;
+}
 #else
 static void *par_main(void *p) {
     par_part *q = (par_part *)p;
@@ -151,6 +217,85 @@ static void *par_main(void *p) {
     GEN_ASSERT(q->lo <= q->hi);
     for (int i = q->lo; i < q->hi; i++) par_body_run(q->task, q->slot, i);
     return NULL;
+}
+
+/* ---- reusable worker pool ----
+ * Workers are started once per learner and parked between dispatches,
+ * so a dream's many gradient waves no longer create and join threads
+ * for every wave. Each dispatch hands every worker the same part it
+ * would have received from pthread_create, so the work split, the
+ * slot assignment and the summation order are unchanged. If the pool
+ * cannot be started, or a dispatch comes from a learner that does not
+ * own it, par_for falls back to creating threads per dispatch exactly
+ * as before. */
+#define POOL_MAX (GD_THREADS_MAX - 1)
+static struct {
+    gd_learner_t *owner;
+    int n;                       /* parked workers */
+    int stop;
+    unsigned gen;                /* dispatch generation */
+    int finished;                /* workers done in this generation */
+    par_part *part[POOL_MAX];
+    pthread_t th[POOL_MAX];
+    pthread_mutex_t mu;
+    pthread_cond_t cv_go;
+    pthread_cond_t cv_done;
+} g_pool;
+
+static void *pool_worker(void *p)
+{
+    int k = (int)(intptr_t)p;
+    unsigned seen = 0;
+    for (;;) {
+        pthread_mutex_lock(&g_pool.mu);
+        while (!g_pool.stop && g_pool.gen == seen) pthread_cond_wait(&g_pool.cv_go, &g_pool.mu);
+        if (g_pool.stop) { pthread_mutex_unlock(&g_pool.mu); return NULL; }
+        seen = g_pool.gen;
+        pthread_mutex_unlock(&g_pool.mu);
+        par_main(g_pool.part[k]);
+        pthread_mutex_lock(&g_pool.mu);
+        g_pool.finished++;
+        pthread_cond_signal(&g_pool.cv_done);
+        pthread_mutex_unlock(&g_pool.mu);
+    }
+}
+
+static void pool_stop(void)
+{
+    if (!g_pool.owner) return;
+    pthread_mutex_lock(&g_pool.mu);
+    g_pool.stop = 1;
+    pthread_cond_broadcast(&g_pool.cv_go);
+    pthread_mutex_unlock(&g_pool.mu);
+    for (int k = 0; k < g_pool.n; k++) pthread_join(g_pool.th[k], NULL);
+    pthread_mutex_destroy(&g_pool.mu);
+    pthread_cond_destroy(&g_pool.cv_go);
+    pthread_cond_destroy(&g_pool.cv_done);
+    g_pool.owner = NULL;
+    g_pool.n = 0;
+}
+
+static void pool_start(gd_learner_t *L)
+{
+    int want = L->threads - 1;
+    if (want > POOL_MAX) want = POOL_MAX;
+    pool_stop();
+    if (want <= 0) return;
+    pthread_mutex_init(&g_pool.mu, NULL);
+    pthread_cond_init(&g_pool.cv_go, NULL);
+    pthread_cond_init(&g_pool.cv_done, NULL);
+    g_pool.stop = 0;
+    g_pool.gen = 0;
+    g_pool.n = 0;
+    for (int k = 0; k < want; k++) {
+        if (pthread_create(&g_pool.th[k], NULL, pool_worker, (void *)(intptr_t)k) != 0) {
+            g_pool.owner = L;
+            pool_stop();
+            return;
+        }
+        g_pool.n = k + 1;
+    }
+    g_pool.owner = L;
 }
 #endif
 
@@ -163,6 +308,7 @@ static void par_for(int n, int threads, par_body body, par_task *task)
     if (threads > GD_THREADS_MAX) threads = GD_THREADS_MAX;
     if (threads > n) threads = n;
     task->body = body;
+    if (!g_pool.owner && threads > 1 && task->L) pool_start(task->L);
     if (threads <= 1 || n <= 1) { for (int i = 0; i < n; i++) par_body_run(task, 0, i); return; }
     for (t = 0; t < threads; t++) {
         parts[t].task = task;
@@ -173,6 +319,15 @@ static void par_for(int n, int threads, par_body body, par_task *task)
     GEN_ASSERT(parts[0].lo == 0);
     GEN_ASSERT(parts[threads - 1].hi == n);
 #ifdef _WIN32
+    if (g_pool.owner && g_pool.owner == task->L && g_pool.n >= threads - 1) {
+        for (t = 1; t < threads; t++) {
+            g_pool.part[t - 1] = &parts[t];
+            SetEvent(g_pool.go[t - 1]);
+        }
+        par_main(&parts[0]);
+        for (t = 1; t < threads; t++) WaitForSingleObject(g_pool.done[t - 1], INFINITE);
+        return;
+    }
     HANDLE h[GD_THREADS_MAX];
     int started = 0;
     for (t = 1; t < threads; t++) {
@@ -184,6 +339,19 @@ static void par_for(int n, int threads, par_body body, par_task *task)
     par_main(&parts[0]);
     for (t = 1; t < threads; t++) if (h[t]) { WaitForSingleObject(h[t], INFINITE); CloseHandle(h[t]); }
 #else
+    if (g_pool.owner && g_pool.owner == task->L && g_pool.n >= threads - 1) {
+        pthread_mutex_lock(&g_pool.mu);
+        for (t = 1; t < threads; t++) g_pool.part[t - 1] = &parts[t];
+        g_pool.finished = 0;
+        g_pool.gen++;
+        pthread_cond_broadcast(&g_pool.cv_go);
+        pthread_mutex_unlock(&g_pool.mu);
+        par_main(&parts[0]);
+        pthread_mutex_lock(&g_pool.mu);
+        while (g_pool.finished < threads - 1) pthread_cond_wait(&g_pool.cv_done, &g_pool.mu);
+        pthread_mutex_unlock(&g_pool.mu);
+        return;
+    }
     pthread_t h[GD_THREADS_MAX];
     int ok[GD_THREADS_MAX];
     for (t = 1; t < threads; t++) ok[t] = pthread_create(&h[t], NULL, par_main, &parts[t]) == 0;
@@ -283,8 +451,14 @@ static int create_paths(gd_learner_t *L, const char *save_dir, int dir_mode)
         return -1;
     }
     if (dir_mode == GD_DIR_OVERWRITE) {
-        if (has_ckpt) remove(L->ckpt_path);
-        if (has_jrn) remove(L->journal_path);
+        if (has_ckpt && remove(L->ckpt_path) != 0) {
+            fprintf(stderr, "--overwrite could not delete '%s'\n", L->ckpt_path);
+            return -1;
+        }
+        if (has_jrn && remove(L->journal_path) != 0) {
+            fprintf(stderr, "--overwrite could not delete '%s'\n", L->journal_path);
+            return -1;
+        }
     }
     gd_mkdir(save_dir);
     return 0;
@@ -383,6 +557,17 @@ gd_learner_t *gd_learner_create_ex(const char *save_dir, int threads, uint64_t s
     return L;
 }
 
+void gd_learner_use_u16_headroom(int on)
+{
+    (void)on; /* FP32 weights have no quantization grid */
+}
+
+int gd_decision_is_val(uint32_t ep_id, int i, int n)
+{
+    if (ep_id == 1u) return i >= (n * 3) / 4;
+    return (ep_id >= 2u && (ep_id % 4u) == 2u) ? 1 : 0;
+}
+
 gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed)
 {
     return gd_learner_create_ex(save_dir, threads, seed, GD_DIR_STRICT);
@@ -391,6 +576,7 @@ gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed
 int gd_learner_save_checkpoint(gd_learner_t *L)
 {
     GEN_ASSERT(L != NULL && L->m != NULL);
+    if (!L->weights_dirty) return 0; /* nothing changed since the last save */
     if (gen_checkpoint_save(L->m, NULL, 0, L->ckpt_path) != 0) {
         fprintf(stderr, "gd_learner_save_checkpoint: failed: %s\n", L->ckpt_path);
         return -1;
@@ -402,6 +588,7 @@ int gd_learner_save_checkpoint(gd_learner_t *L)
 void gd_learner_free(gd_learner_t *L)
 {
     if (!L) return;
+    if (g_pool.owner == L) pool_stop();
     if (L->journal) gen_journal_close(L->journal);
     gen_model_free(L->m);
     gen_trace_free(L->trace);
@@ -777,10 +964,7 @@ void gd_learner_dream(gd_learner_t *L, gd_status_t *st, float episode_reward)
      * execute one disjoint dream without leaking those tail decisions later. */
     e->is_val = (e->ep_id >= 2 && (e->ep_id % 4u) == 2u) ? 1u : 0u;
     for (int i = 0; i < n; i++) {
-        if (e->ep_id == 1u)
-            L->cur[i].is_val = (i >= (n * 3) / 4) ? 1u : 0u;
-        else
-            L->cur[i].is_val = e->is_val;
+        L->cur[i].is_val = (uint8_t)gd_decision_is_val(e->ep_id, i, n);
     }
     memcpy(e->d, L->cur, (size_t)n * sizeof(gd_dec_t));
     e->n = n; e->total = episode_reward;

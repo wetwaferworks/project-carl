@@ -379,6 +379,67 @@ static int gen_ckpt_replace(const char *from, const char *to)
 	return rename(from, to) == 0 ? 0 : -1;
 }
 
+/* Load a GNCK2 checkpoint straight into the state: the stored group
+ * scales and UDEC16 codes are copied as they are, so no grid is
+ * rebuilt from decoded weights. The file is validated exactly as
+ * gen_checkpoint_load validates GNCK2 (version, family counts, group
+ * counts, finite non-negative scales, codes within range, no trailing
+ * bytes). The load is staged in a temporary state and committed only
+ * on full success, so a rejected file leaves s unchanged. GNCK1 files
+ * are refused: they carry no stored scales. Returns 0 on success. */
+int gen_u16state_load(gen_u16state *s, const char *path)
+{
+	gen_u16state *tmp = gen_u16state_create();
+	FILE *f;
+	char magic[5];
+	uint32_t ver = 0;
+	int ok;
+	GEN_ASSERT(s != NULL && path != NULL);
+	if(!tmp) return -1;
+	f = fopen(path, "rb");
+	if(!f)
+	{
+		gen_u16state_free(tmp);
+		return -1;
+	}
+	ok = fread(magic, 1, 5, f) == 5 && memcmp(magic, "GNCK2", 5) == 0
+		&& fread(&ver, sizeof ver, 1, f) == 1 && ver == 2u;
+	for(int fam = 0; ok && fam < GEN_FAM_COUNT; fam++)
+	{
+		uint64_t cnt = 0, ngr = 0;
+		size_t nbytes;
+		ok = fread(&cnt, sizeof cnt, 1, f) == 1
+			&& cnt == (uint64_t)gen_model_family_count(fam)
+			&& fread(&ngr, sizeof ngr, 1, f) == 1
+			&& ngr == (uint64_t)tmp->ngroups[fam];
+		if(!ok) break;
+		nbytes = (size_t)ngr * GEN_UDEC16_GROUP * 2;
+		ok = fread(tmp->scales[fam], sizeof(float), (size_t)ngr, f) == (size_t)ngr
+			&& fread(tmp->codes[fam], 1, nbytes, f) == nbytes;
+		for(uint64_t g = 0; ok && g < ngr; g++)
+		{
+			const uint8_t *gp = tmp->codes[fam] + g * (GEN_UDEC16_GROUP * 2);
+			if(!isfinite(tmp->scales[fam][g]) || tmp->scales[fam][g] < 0.0f) ok = 0;
+			for(int k = 0; ok && k < GEN_UDEC16_GROUP; k++)
+			{
+				unsigned c = (unsigned)gp[2 * k] | ((unsigned)gp[2 * k + 1] << 8);
+				if(c > 2u * (unsigned)GEN_UDEC16_HMAX) ok = 0;
+			}
+		}
+	}
+	if(ok)
+	{
+		uint64_t elen = 0;
+		ok = fread(&elen, sizeof elen, 1, f) == 1;
+		for(uint64_t k = 0; ok && k < elen; k++) ok = fgetc(f) != EOF;
+		if(ok) ok = fgetc(f) == EOF;
+	}
+	if(fclose(f) != 0) ok = 0;
+	if(ok) gen_u16state_copy(s, tmp);
+	gen_u16state_free(tmp);
+	return ok ? 0 : -1;
+}
+
 static unsigned long gen_u16_ckpt_seq = 0;
 
 int gen_u16state_save(const gen_u16state *s, const void *extra,
@@ -398,12 +459,16 @@ int gen_u16state_save(const gen_u16state *s, const void *extra,
 	 * assertion below states the contract on a path that was
 	 * never dereferenced. */
 	const size_t plen = path ? strlen(path) : 0;
-	char *tmp = (char *)malloc(plen + 32);
+	char *tmp = (char *)malloc(plen + 64);
 	GEN_ASSERT(s != NULL && path != NULL);
 	GEN_ASSERT(extra != NULL || extra_len == 0);
 	if(!tmp) return -1;
-	snprintf(tmp, plen + 32, "%s.%lu.tmp", path, ++gen_u16_ckpt_seq);
-	FILE *f = fopen(tmp, "wb");
+	/* Exclusive create ("wxb"): a temporary file that already exists,
+	 * for example one being written by another process, is never
+	 * truncated; the next sequence number is tried instead. */
+	/* Process-distinct name plus exclusive create, as in gen_checkpoint_save. */
+	snprintf(tmp, plen + 64, "%s.%lu.%p.tmp", path, ++gen_u16_ckpt_seq, (const void *)&gen_u16_ckpt_seq);
+	FILE *f = fopen(tmp, "wxb");
 	if(!f)
 	{
 		free(tmp);

@@ -109,6 +109,11 @@ void gen_u16state_apply_update(const gen_u16state *start,
 			       uint64_t seed, gen_u16state *cand_state,
 			       gen_u16_diag *diag);
 
+/* Load a GNCK2 checkpoint's stored codes and scales directly into the
+ * state (no re-quantization). Staged: on failure s is unchanged.
+ * Returns 0 on success; GNCK1 files are refused. */
+int gen_u16state_load(gen_u16state *s, const char *path);
+
 /* Write the state as a GNCK2 checkpoint, byte for byte the layout
  * gen_checkpoint_save_udec16 writes, taken from the state directly
  * (no fp32 model is involved). extra is appended verbatim, as in

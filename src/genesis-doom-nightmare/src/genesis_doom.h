@@ -85,6 +85,12 @@ typedef struct gd_learner gd_learner_t;
 gd_learner_t *gd_learner_create(const char *save_dir, int threads, uint64_t seed);
 gd_learner_t *gd_learner_create_ex(const char *save_dir, int threads, uint64_t seed, int dir_mode);
 int  gd_learner_save_checkpoint(gd_learner_t *L);
+/* Optional UDEC16 headroom initialization for fresh runs (off by
+ * default). Only the UDEC16 learner acts on it; the FP32 learner ignores it. */
+void gd_learner_use_u16_headroom(int on);
+/* Train/validation split rule: 1 when decision i of n in episode ep_id
+ * is a validation decision. */
+int  gd_decision_is_val(uint32_t ep_id, int i, int n);
 void gd_learner_free(gd_learner_t *L);
 /* choose action from tokens; fills status action/confidence/probs/hemi/affect */
 int  gd_learner_act(gd_learner_t *L, const int32_t tok[GD_TOKENS], gd_status_t *st, int explore);

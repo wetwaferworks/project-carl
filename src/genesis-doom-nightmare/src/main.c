@@ -296,6 +296,7 @@ static void parse(int argc, char **argv, gd_args *a)
 #else
     a->threads = 1;
 #endif
+    int seen_resume = 0, seen_overwrite = 0;
     for (int i = 1; i < argc; i++) {
         const char *k = argv[i];
         int has = i + 1 < argc;
@@ -305,8 +306,9 @@ static void parse(int argc, char **argv, gd_args *a)
         else if (!strcmp(k, "--scale") && has) a->scale = parse_int(k, argv[++i], 1, 2);
         else if (!strcmp(k, "--headless")) a->headless = 1;
         else if (!strcmp(k, "--save-dir") && has) a->save_dir = argv[++i];
-        else if (!strcmp(k, "--resume")) a->dir_mode = GD_DIR_RESUME;
-        else if (!strcmp(k, "--overwrite")) a->dir_mode = GD_DIR_OVERWRITE;
+        else if (!strcmp(k, "--resume")) { a->dir_mode = GD_DIR_RESUME; seen_resume = 1; }
+        else if (!strcmp(k, "--overwrite")) { a->dir_mode = GD_DIR_OVERWRITE; seen_overwrite = 1; }
+        else if (!strcmp(k, "--u16-headroom")) gd_learner_use_u16_headroom(1);
         else if (!strcmp(k, "--threads") && has) a->threads = parse_int(k, argv[++i], 1, GD_THREADS_MAX);
         else if (!strcmp(k, "--tics-per-action") && has) a->tpa = parse_int(k, argv[++i], 1, 1000);
         else if (!strcmp(k, "--max-tics") && has) a->max_tics = parse_int(k, argv[++i], 1, 10000000);
@@ -314,6 +316,10 @@ static void parse(int argc, char **argv, gd_args *a)
         else if (!strcmp(k, "--preview") && has) a->preview = argv[++i];
         else if (!strcmp(k, "--preview-at") && has) a->preview_at = parse_int(k, argv[++i], 1, 200000);
         else { fprintf(stderr, "unknown or incomplete flag: %s\n", k); exit(2); }
+    }
+    if (seen_resume && seen_overwrite) {
+        fprintf(stderr, "--resume and --overwrite cannot be used together\n");
+        exit(2);
     }
     if (strlen(a->save_dir) == 0 || strlen(a->save_dir) >= 480) {
         fprintf(stderr, "invalid --save-dir path length\n");
@@ -368,7 +374,7 @@ static void summary(gd_sim *S)
     if (k) printf("mean episode reward first %d: %.2f, last %d: %.2f\n", k, f / k, k, l / k);
     printf("dreams: %d, KEEP %d, ROLLBACK %d, ABORT %d, dream time %.2f s\n", S->st.dreams, S->st.keeps, S->st.rollbacks, S->st.aborts, gd_learner_train_seconds(S->L));
     printf("journal: %s -> %s (head %.16s)\n", gd_learner_journal_path(S->L), gd_learner_verify_journal(S->L) == 0 ? "VERIFIED" : "BROKEN", S->st.journal_head);
-    gd_learner_save_checkpoint(S->L);
+    if (gd_learner_save_checkpoint(S->L) != 0) S->fatal_err = 1;
     printf("weights digest: %s\n", S->st.weights_digest);
 }
 
@@ -388,7 +394,7 @@ static int run_preview(gd_sim *S, int scale)
     printf("preview written: %s (%dx%d)\n", S->a.preview, c.w, c.h);
     free(px);
     summary(S);
-    return rc == 0 ? 0 : 1;
+    return (rc == 0 && !S->fatal_err) ? 0 : 1;
 }
 
 static int run_headless(gd_sim *S)
@@ -434,6 +440,9 @@ static void resize_window(HWND h)
     SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     free(g_fb);
     g_fb = fb;
+    /* Draw into the new framebuffer now; while paused the loop
+     * skips redraws, which would otherwise leave the window blank. */
+    if (g_fb && g_sim) present(h);
 }
 
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l)
