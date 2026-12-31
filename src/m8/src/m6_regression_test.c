@@ -400,7 +400,7 @@ static void test_pickup_shaping_pixel_deltas(void)
 static const char *test_default_wad(void)
 {
     static const char *const cands[] = { "DOOM.WAD", "freedoom1.wad" };
-    for (int i = 0; i < 3; i++) {
+    for (size_t i = 0; i < sizeof cands / sizeof cands[0]; i++) {
         FILE *f = fopen(cands[i], "rb");
         if (f) { fclose(f); return cands[i]; }
     }

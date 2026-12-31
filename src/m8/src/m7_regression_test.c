@@ -9,8 +9,110 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+
+#include "mjolnir/mj_hash.h"
 
 static int g_pass = 0, g_fail = 0;
+
+/* ---- portable scratch locations and file helpers (P3-5) ----
+ * Scratch files live under a temporary root chosen at startup: TMPDIR,
+ * then TEMP, then TMP, then the current directory. tp() builds a path
+ * under that root. Directory removal, text search and SHA-256 are done
+ * in C, so the suite does not depend on rm, grep, sha256sum, awk or
+ * /dev/null. */
+#ifdef _WIN32
+#include <windows.h>
+#include <direct.h>
+#define gd_rmdir(p) _rmdir(p)
+#define DEVNULL "NUL"
+#else
+#include <dirent.h>
+#include <unistd.h>
+#define gd_rmdir(p) rmdir(p)
+#define DEVNULL "/dev/null"
+#endif
+
+static char g_tmp[300] = ".";
+
+static void init_tmp_root(void)
+{
+    const char *e = getenv("TMPDIR");
+    if (!e || !e[0]) e = getenv("TEMP");
+    if (!e || !e[0]) e = getenv("TMP");
+    if (e && e[0] && strlen(e) < sizeof g_tmp) snprintf(g_tmp, sizeof g_tmp, "%s", e);
+    for (char *c = g_tmp; *c; c++) if (*c == '\\') *c = '/';
+    size_t n = strlen(g_tmp);
+    while (n > 1 && g_tmp[n - 1] == '/') g_tmp[--n] = '\0';
+}
+
+/* Path of name under the temporary root. Uses a small ring of buffers
+ * so several tp() results can appear in one call. */
+static const char *tp(const char *name)
+{
+    static char bufs[8][600];
+    static int bi = 0;
+    char *b = bufs[bi++ & 7];
+    snprintf(b, sizeof bufs[0], "%s/%s", g_tmp, name);
+    return b;
+}
+
+static void remove_tree(const char *path)
+{
+#ifdef _WIN32
+    char pat[600];
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    snprintf(pat, sizeof pat, "%s\\*", path);
+    h = FindFirstFileA(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            char child[600];
+            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+            snprintf(child, sizeof child, "%s/%s", path, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(child);
+            else remove(child);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+#else
+    DIR *d = opendir(path);
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            char child[600];
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            snprintf(child, sizeof child, "%s/%s", path, e->d_name);
+            if (remove(child) != 0) remove_tree(child);
+        }
+        closedir(d);
+    }
+#endif
+    gd_rmdir(path);
+}
+
+/* Remove scratch entries (and their .log files) named under the root. */
+static void clean_tmp(const char *const *names, int n)
+{
+    for (int i = 0; i < n; i++) {
+        char p[600];
+        snprintf(p, sizeof p, "%s.log", tp(names[i]));
+        remove(p);
+        remove_tree(tp(names[i]));
+    }
+}
+
+static int file_contains(const char *path, const char *needle)
+{
+    FILE *f = fopen(path, "rb");
+    char line[16384];
+    int found = 0;
+    if (!f) return 0;
+    while (!found && fgets(line, sizeof line, f)) if (strstr(line, needle)) found = 1;
+    fclose(f);
+    return found;
+}
+
 static const char *g_wad, *g_m7, *g_m6;
 
 static void report(const char *name, int ok, const char *detail)
@@ -105,15 +207,27 @@ static int csv_seeds(const char *path, long *seeds, int cap)
 
 static void file_sha256(const char *path, char *out, size_t cap)
 {
-    char cmd[1024];
-    FILE *p;
+    static const char hexd[] = "0123456789abcdef";
+    mj_sha256_ctx c;
+    uint8_t buf[65536], dig[MJ_SHA256_LEN];
+    FILE *f;
     out[0] = '\0';
-    snprintf(cmd, sizeof cmd, "sha256sum '%s' 2>/dev/null", path);
-    p = popen(cmd, "r");
-    if (!p) return;
-    if (fscanf(p, "%127s", out) != 1) out[0] = '\0';
-    (void)cap;
-    pclose(p);
+    if (cap < MJ_SHA256_HEX) return;
+    f = fopen(path, "rb");
+    if (!f) return;
+    mj_sha256_init(&c);
+    for (;;) {
+        size_t n = fread(buf, 1, sizeof buf, f);
+        if (n > 0) mj_sha256_update(&c, buf, n);
+        if (n < sizeof buf) break;
+    }
+    fclose(f);
+    mj_sha256_final(&c, dig);
+    for (unsigned i = 0; i < MJ_SHA256_LEN; i++) {
+        out[2 * i] = hexd[dig[i] >> 4];
+        out[2 * i + 1] = hexd[dig[i] & 15];
+    }
+    out[2 * MJ_SHA256_LEN] = '\0';
 }
 
 static double csvd(const char *path, int row, const char *col)
@@ -128,20 +242,20 @@ static void test_parity(void)
     char cmd[2048], a[160], b[160], detail[512];
     char sha6[160], sha7[160];
     int same = 1;
-    run("rm -rf /tmp/m7_reg_m6off /tmp/m7_reg_m7off");
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_m6off --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > /tmp/m7_reg_m6off.log 2>&1", g_m6, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_m6off", "m7_reg_m7off" }, 2);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m6, g_wad, tp("m7_reg_m6off"), tp("m7_reg_m6off.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_m7off --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > /tmp/m7_reg_m7off.log 2>&1", g_m7, g_wad);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_m7off"), tp("m7_reg_m7off.log"));
     run(cmd);
-    file_sha256("/tmp/m7_reg_m6off/genesis-doom-weights.gnck", sha6, sizeof sha6);
-    file_sha256("/tmp/m7_reg_m7off/genesis-doom-weights.gnck", sha7, sizeof sha7);
+    file_sha256(tp("m7_reg_m6off/genesis-doom-weights.gnck"), sha6, sizeof sha6);
+    file_sha256(tp("m7_reg_m7off/genesis-doom-weights.gnck"), sha7, sizeof sha7);
     for (int r = 1; r <= 2; r++) {
-        if (!csv_get("/tmp/m7_reg_m6off/episodes.csv", r, "ep_comp", a, sizeof a) ||
-            !csv_get("/tmp/m7_reg_m7off/episodes.csv", r, "ep_comp", b, sizeof b) || strcmp(a, b)) same = 0;
+        if (!csv_get(tp("m7_reg_m6off/episodes.csv"), r, "ep_comp", a, sizeof a) ||
+            !csv_get(tp("m7_reg_m7off/episodes.csv"), r, "ep_comp", b, sizeof b) || strcmp(a, b)) same = 0;
     }
     {
         /* all-OFF keeps the M6 CSV layout: 91 columns, no M7 columns */
-        FILE *f = fopen("/tmp/m7_reg_m7off/episodes.csv", "r");
+        FILE *f = fopen(tp("m7_reg_m7off/episodes.csv"), "r");
         char line[16384];
         if (f && fgets(line, sizeof line, f)) { if (strstr(line, "m7_")) same = 0; }
         if (f) fclose(f);
@@ -157,20 +271,20 @@ static void test_intrinsic(void)
     char cmd[2048], detail[600];
     double off_i[3], on_i[3], leg[3], raw[3];
     int no_flat_cap = 1, invariant = 1, distinct;
-    run("rm -rf /tmp/m7_reg_recal /tmp/m7_reg_recal_off");
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_recal_off --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 > /tmp/m7_reg_recal_off.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_recal", "m7_reg_recal_off" }, 2);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_recal_off"), tp("m7_reg_recal_off.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_recal --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-intrinsic-recal > /tmp/m7_reg_recal.log 2>&1", g_m7, g_wad);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 3 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-intrinsic-recal > %s 2>&1", g_m7, g_wad, tp("m7_reg_recal"), tp("m7_reg_recal.log"));
     run(cmd);
     for (int r = 1; r <= 3; r++) {
-        off_i[r - 1] = csvd("/tmp/m7_reg_recal_off/episodes.csv", r, "reward_intrinsic");
-        on_i[r - 1] = csvd("/tmp/m7_reg_recal/episodes.csv", r, "reward_intrinsic");
-        leg[r - 1] = csvd("/tmp/m7_reg_recal/episodes.csv", r, "reward_intrinsic_legacy");
-        raw[r - 1] = csvd("/tmp/m7_reg_recal/episodes.csv", r, "reward_intrinsic_uncapped");
+        off_i[r - 1] = csvd(tp("m7_reg_recal_off/episodes.csv"), r, "reward_intrinsic");
+        on_i[r - 1] = csvd(tp("m7_reg_recal/episodes.csv"), r, "reward_intrinsic");
+        leg[r - 1] = csvd(tp("m7_reg_recal/episodes.csv"), r, "reward_intrinsic_legacy");
+        raw[r - 1] = csvd(tp("m7_reg_recal/episodes.csv"), r, "reward_intrinsic_uncapped");
         if (fabs(on_i[r - 1] - 8.0) < 1e-6 || on_i[r - 1] >= 6.0) no_flat_cap = 0;
         if (fabs(leg[r - 1] - off_i[r - 1]) > 1e-3) no_flat_cap = 0; /* legacy path unchanged underneath */
-        if (fabs(csvd("/tmp/m7_reg_recal/episodes.csv", r, "ep_comp") - csvd("/tmp/m7_reg_recal_off/episodes.csv", r, "ep_comp")) > 1e-6) invariant = 0;
-        if (fabs(csvd("/tmp/m7_reg_recal/episodes.csv", r, "parent_eval_comp") - csvd("/tmp/m7_reg_recal_off/episodes.csv", r, "parent_eval_comp")) > 1e-6) invariant = 0;
+        if (fabs(csvd(tp("m7_reg_recal/episodes.csv"), r, "ep_comp") - csvd(tp("m7_reg_recal_off/episodes.csv"), r, "ep_comp")) > 1e-6) invariant = 0;
+        if (fabs(csvd(tp("m7_reg_recal/episodes.csv"), r, "parent_eval_comp") - csvd(tp("m7_reg_recal_off/episodes.csv"), r, "parent_eval_comp")) > 1e-6) invariant = 0;
         /* cand_eval_comp scores the dream candidate, whose weights legitimately
          * change when the training reward is recalibrated; it is reported, not gated. */
     }
@@ -179,12 +293,12 @@ static void test_intrinsic(void)
              "OFF intrinsic %.3f/%.3f/%.3f; recal %.3f/%.3f/%.3f (uncapped %.3f/%.3f/%.3f); no flat 8.000 cap=%d; distinct=%d; ep_comp invariant=%d",
              off_i[0], off_i[1], off_i[2], on_i[0], on_i[1], on_i[2], raw[0], raw[1], raw[2], no_flat_cap, distinct, invariant);
     printf("       ep_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f; parent_eval_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f; cand_eval_comp OFF %.3f/%.3f/%.3f recal %.3f/%.3f/%.3f\n",
-           csvd("/tmp/m7_reg_recal_off/episodes.csv", 1, "ep_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 2, "ep_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 3, "ep_comp"),
-           csvd("/tmp/m7_reg_recal/episodes.csv", 1, "ep_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 2, "ep_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 3, "ep_comp"),
-           csvd("/tmp/m7_reg_recal_off/episodes.csv", 1, "parent_eval_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 2, "parent_eval_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 3, "parent_eval_comp"),
-           csvd("/tmp/m7_reg_recal/episodes.csv", 1, "parent_eval_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 2, "parent_eval_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 3, "parent_eval_comp"),
-           csvd("/tmp/m7_reg_recal_off/episodes.csv", 1, "cand_eval_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 2, "cand_eval_comp"), csvd("/tmp/m7_reg_recal_off/episodes.csv", 3, "cand_eval_comp"),
-           csvd("/tmp/m7_reg_recal/episodes.csv", 1, "cand_eval_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 2, "cand_eval_comp"), csvd("/tmp/m7_reg_recal/episodes.csv", 3, "cand_eval_comp"));
+           csvd(tp("m7_reg_recal_off/episodes.csv"), 1, "ep_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 2, "ep_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 3, "ep_comp"),
+           csvd(tp("m7_reg_recal/episodes.csv"), 1, "ep_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 2, "ep_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 3, "ep_comp"),
+           csvd(tp("m7_reg_recal_off/episodes.csv"), 1, "parent_eval_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 2, "parent_eval_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 3, "parent_eval_comp"),
+           csvd(tp("m7_reg_recal/episodes.csv"), 1, "parent_eval_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 2, "parent_eval_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 3, "parent_eval_comp"),
+           csvd(tp("m7_reg_recal_off/episodes.csv"), 1, "cand_eval_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 2, "cand_eval_comp"), csvd(tp("m7_reg_recal_off/episodes.csv"), 3, "cand_eval_comp"),
+           csvd(tp("m7_reg_recal/episodes.csv"), 1, "cand_eval_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 2, "cand_eval_comp"), csvd(tp("m7_reg_recal/episodes.csv"), 3, "cand_eval_comp"));
     report("M7.2 Intrinsic-Recal-Removes-8.000-Cap-EpComp-EvalComp-Invariant", no_flat_cap && distinct && invariant, detail);
 
     /* Curve shape: strictly increasing, never reaches the asymptote 6.0 */
@@ -209,14 +323,14 @@ static void test_heldout(void)
     long overlap = 0, checked = 0;
     int logged = 1;
     const unsigned long base = 0xC7E10000UL;
-    run("rm -rf /tmp/m7_reg_held");
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_held --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-heldout-eval --heldout-seeds 4 > /tmp/m7_reg_held.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_held" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 1400 --eval-tics 350 --threads 4 --m7-heldout-eval --heldout-seeds 4 > %s 2>&1", g_m7, g_wad, tp("m7_reg_held"), tp("m7_reg_held.log"));
     run(cmd);
     for (int r = 1; r <= 2; r++) {
-        if (!csv_get("/tmp/m7_reg_held/episodes.csv", r, "heldout_eval_digest", v, sizeof v) || strlen(v) != 16) logged = 0;
-        if (csvd("/tmp/m7_reg_held/episodes.csv", r, "heldout_eval_comp") < -1e29) logged = 0;
-        if (csvd("/tmp/m7_reg_held/episodes.csv", r, "heldout_seed_overlap") != 0.0) logged = 0;
-        if (csvd("/tmp/m7_reg_held/episodes.csv", r, "heldout_seed_first") != (double)base) logged = 0;
+        if (!csv_get(tp("m7_reg_held/episodes.csv"), r, "heldout_eval_digest", v, sizeof v) || strlen(v) != 16) logged = 0;
+        if (csvd(tp("m7_reg_held/episodes.csv"), r, "heldout_eval_comp") < -1e29) logged = 0;
+        if (csvd(tp("m7_reg_held/episodes.csv"), r, "heldout_seed_overlap") != 0.0) logged = 0;
+        if (csvd(tp("m7_reg_held/episodes.csv"), r, "heldout_seed_first") != (double)base) logged = 0;
     }
     /* Disjointness across 10,000+ training episodes (plus a wide margin to 1,000,000), all 16 gate seeds, 16 held-out seeds. */
     for (int i = 0; i < 16; i++) {
@@ -230,10 +344,10 @@ static void test_heldout(void)
     {
         int same = 1;
         for (int r = 1; r <= 2; r++)
-            if (fabs(csvd("/tmp/m7_reg_held/episodes.csv", r, "ep_comp") - csvd("/tmp/m7_reg_m7off/episodes.csv", r, "ep_comp")) > 1e-6) same = 0;
+            if (fabs(csvd(tp("m7_reg_held/episodes.csv"), r, "ep_comp") - csvd(tp("m7_reg_m7off/episodes.csv"), r, "ep_comp")) > 1e-6) same = 0;
         snprintf(detail, sizeof detail, "heldout logged=%d, seeds checked=%ld, overlaps=%ld, ep_comp unchanged=%d, ep1 heldout cand %.3f digest %s",
-                 logged, checked, overlap, same, csvd("/tmp/m7_reg_held/episodes.csv", 1, "heldout_eval_comp"),
-                 csv_get("/tmp/m7_reg_held/episodes.csv", 1, "heldout_eval_digest", v, sizeof v) ? v : "?");
+                 logged, checked, overlap, same, csvd(tp("m7_reg_held/episodes.csv"), 1, "heldout_eval_comp"),
+                 csv_get(tp("m7_reg_held/episodes.csv"), 1, "heldout_eval_digest", v, sizeof v) ? v : "?");
         report("M7.3 Heldout-Seeds-Disjoint-And-Logged", logged && overlap == 0 && same, detail);
     }
 }
@@ -244,27 +358,27 @@ static void test_persist(void)
     char cmd[2048], detail[700];
     long seeds[16];
     int n, headers, rows, resumed, fresh = 1, target_stop;
-    run("rm -rf /tmp/m7_reg_persist");
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_persist --episodes 2 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > /tmp/m7_reg_p1.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_persist" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --episodes 2 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p1.log"));
     run(cmd);
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_persist --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > /tmp/m7_reg_p2.log 2>&1", g_m7, g_wad);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p2.log"));
     run(cmd);
-    n = csv_seeds("/tmp/m7_reg_persist/episodes.csv", seeds, 16);
-    headers = csv_header_count("/tmp/m7_reg_persist/episodes.csv");
-    rows = csv_rows("/tmp/m7_reg_persist/episodes.csv");
-    resumed = system("grep -q 'resuming at episode 3 (seed 3)' /tmp/m7_reg_p2.log") == 0;
+    n = csv_seeds(tp("m7_reg_persist/episodes.csv"), seeds, 16);
+    headers = csv_header_count(tp("m7_reg_persist/episodes.csv"));
+    rows = csv_rows(tp("m7_reg_persist/episodes.csv"));
+    resumed = file_contains(tp("m7_reg_p2.log"), "resuming at episode 3 (seed 3)");
     for (int i = 0; i < n; i++) {
         if (seeds[i] != i + 1) fresh = 0;
         for (int j = 0; j < i; j++) if (seeds[i] == seeds[j]) fresh = 0;
     }
     /* third launch: cumulative target 4 already reached -> no new rows */
-    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir /tmp/m7_reg_persist --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > /tmp/m7_reg_p3.log 2>&1", g_m7, g_wad);
+    snprintf(cmd, sizeof cmd, "%s --wad %s --save-dir %s --max-episodes 4 --ep-tics 700 --eval-tics 350 --threads 4 --m7-persist-counter > %s 2>&1", g_m7, g_wad, tp("m7_reg_persist"), tp("m7_reg_p3.log"));
     run(cmd);
-    target_stop = csv_rows("/tmp/m7_reg_persist/episodes.csv") == rows &&
-                  system("grep -q 'already reached' /tmp/m7_reg_p3.log") == 0;
+    target_stop = csv_rows(tp("m7_reg_persist/episodes.csv")) == rows &&
+                  file_contains(tp("m7_reg_p3.log"), "already reached");
     {
-        double rb = csvd("/tmp/m7_reg_persist/episodes.csv", rows, "cum_rollbacks");
-        double kp = csvd("/tmp/m7_reg_persist/episodes.csv", rows, "cum_keeps");
+        double rb = csvd(tp("m7_reg_persist/episodes.csv"), rows, "cum_rollbacks");
+        double kp = csvd(tp("m7_reg_persist/episodes.csv"), rows, "cum_keeps");
         int cum_ok = (rb + kp) == 4.0;
         snprintf(detail, sizeof detail,
                  "rows=%d seeds=%ld,%ld,%ld,%ld headers=%d resumed_at_3=%d fresh_seeds=%d cum KEEP+RB=%.0f final-restart-stopped=%d",
@@ -278,10 +392,33 @@ static void test_persist(void)
 static void test_nm(void)
 {
     char detail[400];
-    int ok = system("nm -u build/linux/pixel_hud.o | awk '{print $NF}' | grep -vxE 'memset|memcpy|memmove|strlen|abs|fabs|floor|sqrt|sqrtf|__stack_chk_fail' | grep -q .") != 0;
-    FILE *p = popen("nm -u build/linux/pixel_hud.o | awk '{print $NF}' | tr '\\n' ' '", "r");
+    static const char *const allowed[] = { "memset", "memcpy", "memmove", "strlen", "abs",
+                                           "fabs", "floor", "sqrt", "sqrtf", "__stack_chk_fail" };
     char syms[300] = "";
-    if (p) { size_t n = fread(syms, 1, sizeof syms - 1, p); syms[n] = '\0'; pclose(p); }
+    size_t used = 0;
+    int ok = 1, seen = 0;
+    FILE *p = popen("nm -u build/linux/pixel_hud.o", "r");
+    if (!p) ok = 0;
+    if (p) {
+        char line[512];
+        while (fgets(line, sizeof line, p)) {
+            /* the symbol name is the last whitespace-separated field */
+            size_t len = strlen(line);
+            char *name;
+            int allowed_sym = 0;
+            while (len > 0 && isspace((unsigned char)line[len - 1])) line[--len] = '\0';
+            name = line;
+            for (size_t k = 0; k < len; k++) if (isspace((unsigned char)line[k])) name = line + k + 1;
+            if (!*name) continue;
+            seen = 1;
+            for (size_t k = 0; k < sizeof allowed / sizeof allowed[0]; k++)
+                if (!strcmp(name, allowed[k])) allowed_sym = 1;
+            if (!allowed_sym) ok = 0;
+            if (used + strlen(name) + 2 < sizeof syms) used += (size_t)snprintf(syms + used, sizeof syms - used, "%s ", name);
+        }
+        pclose(p);
+    }
+    if (!seen) ok = 0;
     snprintf(detail, sizeof detail, "nm -u pixel_hud.o: %s", syms);
     report("M7.5 Pixel-HUD-Zero-Engine-Symbols", ok, detail);
 }
@@ -426,7 +563,7 @@ static void test_gizmo_fixes(void)
 static void test_handhold(void)
 {
     char detail[500];
-    const char *demo = "/tmp/m7_reg_hh_demo.m7hh";
+    const char *demo = tp("m7_reg_hh_demo.m7hh");
     hh_writer_t w;
     int wok = hh_writer_open(&w, demo, "DOOM.WAD", 0x2b, 1, 4) == 0;
     for (int e = 1; e <= 2; e++) {
@@ -447,24 +584,26 @@ static void test_handhold(void)
     free(st);
 
     char cmd[1200];
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_hh && %s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir /tmp/m7_reg_hh --arm m4 --wander w4 --sensory-all --m7-all --handhold-train %s --handhold-mix 0.25 --wad %s > /tmp/m7_reg_hh.log 2>&1", g_m7, demo, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_hh" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir %s --arm m4 --wander w4 --sensory-all --m7-all --handhold-train %s --handhold-mix 0.25 --wad %s > %s 2>&1", g_m7, tp("m7_reg_hh"), demo, g_wad, tp("m7_reg_hh.log"));
     int rc = run(cmd);
     char act[64] = "", steps[64] = "", bs[64] = "", epc1[64] = "";
-    int a_ok = csv_get("/tmp/m7_reg_hh/episodes.csv", 2, "handhold_active", act, sizeof act);
-    csv_get("/tmp/m7_reg_hh/episodes.csv", 2, "handhold_demo_steps_loaded", steps, sizeof steps);
-    csv_get("/tmp/m7_reg_hh/episodes.csv", 2, "handhold_batch_samples", bs, sizeof bs);
-    csv_get("/tmp/m7_reg_hh/episodes.csv", 2, "ep_comp", epc1, sizeof epc1);
+    int a_ok = csv_get(tp("m7_reg_hh/episodes.csv"), 2, "handhold_active", act, sizeof act);
+    csv_get(tp("m7_reg_hh/episodes.csv"), 2, "handhold_demo_steps_loaded", steps, sizeof steps);
+    csv_get(tp("m7_reg_hh/episodes.csv"), 2, "handhold_batch_samples", bs, sizeof bs);
+    csv_get(tp("m7_reg_hh/episodes.csv"), 2, "ep_comp", epc1, sizeof epc1);
     /* ep_comp invariance: same run without hand-hold */
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_hh0 && %s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir /tmp/m7_reg_hh0 --arm m4 --wander w4 --sensory-all --m7-all --wad %s > /tmp/m7_reg_hh0.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_hh0" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 1200 --eval-tics 300 --save-dir %s --arm m4 --wander w4 --sensory-all --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_hh0"), g_wad, tp("m7_reg_hh0.log"));
     run(cmd);
     char epc0[64] = "", ev1[64] = "", ev0[64] = "";
-    csv_get("/tmp/m7_reg_hh0/episodes.csv", 2, "ep_comp", epc0, sizeof epc0);
-    csv_get("/tmp/m7_reg_hh/episodes.csv", 2, "eval_comp_dummy", ev1, sizeof ev1);
-    csv_get("/tmp/m7_reg_hh/episodes.csv", 1, "ep_comp", ev1, sizeof ev1);
-    csv_get("/tmp/m7_reg_hh0/episodes.csv", 1, "ep_comp", ev0, sizeof ev0);
+    csv_get(tp("m7_reg_hh0/episodes.csv"), 2, "ep_comp", epc0, sizeof epc0);
+    csv_get(tp("m7_reg_hh/episodes.csv"), 2, "eval_comp_dummy", ev1, sizeof ev1);
+    csv_get(tp("m7_reg_hh/episodes.csv"), 1, "ep_comp", ev1, sizeof ev1);
+    csv_get(tp("m7_reg_hh0/episodes.csv"), 1, "ep_comp", ev0, sizeof ev0);
     /* bad magic rejected */
-    FILE *bf = fopen("/tmp/m7_reg_hh_bad.m7hh", "wb"); if (bf) { fwrite("XXXX0000", 1, 8, bf); fclose(bf); }
-    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --save-dir /tmp/m7_reg_hhb --handhold-train /tmp/m7_reg_hh_bad.m7hh --wad %s > /dev/null 2>&1", g_m7, g_wad);
+    FILE *bf = fopen(tp("m7_reg_hh_bad.m7hh"), "wb"); if (bf) { fwrite("XXXX0000", 1, 8, bf); fclose(bf); }
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --save-dir %s --handhold-train %s --wad %s > " DEVNULL " 2>&1", g_m7, tp("m7_reg_hhb"), tp("m7_reg_hh_bad.m7hh"), g_wad);
     int bad_rc = run(cmd);
 
     snprintf(detail, sizeof detail, "roundtrip=%d (steps=%d eps=%d), rc=%d active=%s loaded=%s batch_samples=%s, ep_comp ep1 (before any dream) %s vs %s, ep2 (after demo-assisted dream, may differ) %s vs %s, bad-magic rejected=%d",
@@ -478,7 +617,7 @@ static int fresh_runs_match_except_journal(void)
 {
     /* Compare both fresh-start CSVs column by column, ignoring journal_head
      * (the journal chain includes wall-clock timestamps). */
-    FILE *fa = fopen("/tmp/m7_reg_fresh1/episodes.csv", "r"), *fb = fopen("/tmp/m7_reg_fresh2/episodes.csv", "r");
+    FILE *fa = fopen(tp("m7_reg_fresh1/episodes.csv"), "r"), *fb = fopen(tp("m7_reg_fresh2/episodes.csv"), "r");
     char la[16384], lb[16384], va[512], vb[512], name[256];
     int ok = 1, rows = 0, jidx = -1;
     if (!fa || !fb) { if (fa) fclose(fa); if (fb) fclose(fb); return 0; }
@@ -499,7 +638,7 @@ static int fresh_runs_match_except_journal(void)
 static void test_affect_fresh_ckpt(void)
 {
     char detail[500];
-    gd_learner_t *L = gd_learner_create("/tmp/m7_reg_affect", 1, 20261219u);
+    gd_learner_t *L = gd_learner_create(tp("m7_reg_affect"), 1, 20261219u);
     gd_learner_configure(L, GD_ARM_M4, WANDER_ARM_W4, 1.0f);
     gd_status_t st; memset(&st, 0, sizeof st);
     int32_t tok[GD_TOKENS];
@@ -519,22 +658,26 @@ static void test_affect_fresh_ckpt(void)
 
     /* trajectories unchanged: affect is telemetry only; two identical fresh runs match, and M6 checkpoint loads */
     char cmd[1200];
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_fresh1 && %s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir /tmp/m7_reg_fresh1 --arm m4 --wander w4 --m7-all --wad %s > /tmp/m7_reg_fresh1.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_fresh1" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_fresh1"), g_wad, tp("m7_reg_fresh1.log"));
     int rc1 = run(cmd);
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_fresh2 && %s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir /tmp/m7_reg_fresh2 --arm m4 --wander w4 --m7-all --wad %s > /tmp/m7_reg_fresh2.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_fresh2" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 2 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --wad %s > %s 2>&1", g_m7, tp("m7_reg_fresh2"), g_wad, tp("m7_reg_fresh2.log"));
     int rc2 = run(cmd);
     int same = fresh_runs_match_except_journal();
     char t1[64] = "", cov[64] = "";
-    int logged = csv_get("/tmp/m7_reg_fresh1/episodes.csv", 1, "pchie_top1", t1, sizeof t1);
-    csv_get("/tmp/m7_reg_fresh1/episodes.csv", 1, "pchie_coverage", cov, sizeof cov);
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_m6ck && %s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir /tmp/m7_reg_m6ck --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad %s > /tmp/m7_reg_m6ck.log 2>&1", g_m7, g_wad);
+    int logged = csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_top1", t1, sizeof t1);
+    csv_get(tp("m7_reg_fresh1/episodes.csv"), 1, "pchie_coverage", cov, sizeof cov);
+    clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --load-weights ../project-marine-m6/build/linux/../../Baseline-A-ep35-weights.gnck --wad %s > %s 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     /* use M7's own copy of the baseline checkpoint (same M6-schema file) */
-    snprintf(cmd, sizeof cmd, "rm -rf /tmp/m7_reg_m6ck && %s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir /tmp/m7_reg_m6ck --arm m4 --wander w4 --m7-all --load-weights Baseline-A-ep35-weights.gnck --wad %s > /tmp/m7_reg_m6ck.log 2>&1", g_m7, g_wad);
+    clean_tmp((const char *const[]){ "m7_reg_m6ck" }, 1);
+    snprintf(cmd, sizeof cmd, "%s --headless --fast --episodes 1 --ep-tics 800 --eval-tics 200 --save-dir %s --arm m4 --wander w4 --m7-all --load-weights Baseline-A-ep35-weights.gnck --wad %s > %s 2>&1", g_m7, tp("m7_reg_m6ck"), g_wad, tp("m7_reg_m6ck.log"));
     int rc3 = run(cmd);
-    int loaded = system("grep -q 'loaded weights' /tmp/m7_reg_m6ck.log") == 0;
+    int loaded = file_contains(tp("m7_reg_m6ck.log"), "loaded weights");
     char fresh_loaded_line = 0;
     (void)fresh_loaded_line;
-    int fresh_ok = system("grep -q 'loaded weights' /tmp/m7_reg_fresh1.log") != 0;
+    int fresh_ok = !file_contains(tp("m7_reg_fresh1.log"), "loaded weights");
 
     snprintf(detail, sizeof detail, "channels>4 nonzero=%d top3=%d/%d/%d sizes_ok=%d; fresh rc=%d/%d identical=%d fresh-no-load=%d; M6-schema ckpt rc=%d loaded=%d; csv top1=%s cov=%s",
              nonzero_after4, top[0], top[1], top[2], size_ok, rc1, rc2, same, fresh_ok, rc3, loaded, logged ? t1 : "missing", cov);
@@ -547,6 +690,7 @@ int main(int argc, char **argv)
     g_wad = argc > 1 ? argv[1] : "DOOM.WAD";
     g_m7 = argc > 2 ? argv[2] : "build/linux/hs_doom_genesis_m7";
     g_m6 = argc > 3 ? argv[3] : "../project-marine-m6/build/linux/hs_doom_genesis_m6";
+    init_tmp_root();
     printf("=== Project CARL M7 Regression Suite ===\nWAD: %s\n", g_wad);
     test_parity();
     test_intrinsic();
