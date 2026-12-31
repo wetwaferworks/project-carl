@@ -72,6 +72,8 @@ void gen_u16state_free(gen_u16state *s);
 /* Set the state by the canonical V1 quantization of m (this is the
  * initialization step; it also fixes the group scales). */
 void gen_u16state_init_from_model(gen_u16state *s, const gen_model *m);
+void gen_u16state_init_from_model_headroom(gen_u16state *s, const gen_model *m,
+                                           float headroom, float zero_floor);
 
 /* Decode the state into m (the canonical decode, group by group). */
 void gen_u16state_decode(const gen_u16state *s, gen_model *m);

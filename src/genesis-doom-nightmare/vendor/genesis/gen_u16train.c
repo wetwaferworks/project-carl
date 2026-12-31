@@ -157,6 +157,53 @@ void gen_u16state_init_from_model(gen_u16state *s, const gen_model *m)
 	}
 }
 
+/* Optional headroom initializer (P3-2): scales each group by headroom (>= 1.0)
+ * and assigns a small finite floor scale to all-zero groups so subsequent
+ * updates can grow instead of saturating at init or quantizing to zero. */
+void gen_u16state_init_from_model_headroom(gen_u16state *s, const gen_model *m,
+					   float headroom, float zero_floor)
+{
+	GEN_ASSERT(s != NULL && m != NULL);
+	if(!(headroom >= 1.0f && isfinite(headroom))) headroom = 1.0f;
+	if(!(zero_floor > 0.0f && isfinite(zero_floor))) zero_floor = 1e-4f;
+	for(int f = 0; f < GEN_FAM_COUNT; f++)
+	{
+		size_t cnt = gen_model_family_count(f);
+		const float *w = gen_model_params_const(m, f);
+		int ng = s->ngroups[f];
+		for(int g = 0; g < ng; g++)
+		{
+			size_t lo = (size_t)g * GEN_UDEC16_GROUP;
+			size_t hi = lo + GEN_UDEC16_GROUP <= cnt
+				? lo + GEN_UDEC16_GROUP : cnt;
+			float mx = 0.0f;
+			for(size_t k = lo; k < hi; k++)
+			{
+				float a = isfinite(w[k]) ? fabsf(w[k]) : 0.0f;
+				if(a > mx) mx = a;
+			}
+			float sd = mx > 0.0f ? (mx * headroom) / 99.99f : zero_floor;
+			s->scales[f][g] = sd;
+			uint8_t *gp = s->codes[f] + (size_t)g * (GEN_UDEC16_GROUP * 2);
+			for(int j = 0; j < GEN_UDEC16_GROUP; j++)
+			{
+				int hv = 0;
+				if(lo + (size_t)j < hi && isfinite(w[lo + (size_t)j]))
+				{
+					float scaled = (w[lo + (size_t)j] / sd) * 100.0f;
+					if(scaled > (float)GEN_UDEC16_HMAX)
+						hv = GEN_UDEC16_HMAX;
+					else if(scaled < -(float)GEN_UDEC16_HMAX)
+						hv = -GEN_UDEC16_HMAX;
+					else
+						hv = u16_clamp_h((long)rintf(scaled));
+				}
+				u16_put(gp, j, (unsigned)(hv + GEN_UDEC16_HMAX));
+			}
+		}
+	}
+}
+
 void gen_u16state_decode(const gen_u16state *s, gen_model *m)
 {
 	GEN_ASSERT(s != NULL && m != NULL);
@@ -276,16 +323,34 @@ void gen_u16state_apply_update(const gen_u16state *start,
 				int j = (int)(k - lo);
 				int cur = (int)u16_get(sp, j) - GEN_UDEC16_HMAX;
 				long rounded = 0;
-				if(!zs)
+				if(!zs && isfinite(w[k]))
 				{
 					float y = (w[k] / sd) * 100.f;
-					rounded = rule == GEN_U16_STOCH
-						? u16_stoch_round(y, seed,
-								  identity_base + k)
-						: (long)rintf(y);
-					if(rounded > GEN_UDEC16_HMAX
-					   || rounded < -GEN_UDEC16_HMAX)
+					if(!isfinite(y))
+					{
+						rounded = w[k] < 0.f ? -GEN_UDEC16_HMAX : GEN_UDEC16_HMAX;
 						d.clamp_events++;
+					}
+					else if(y > (float)GEN_UDEC16_HMAX + 1.f)
+					{
+						rounded = GEN_UDEC16_HMAX + 1;
+						d.clamp_events++;
+					}
+					else if(y < -(float)GEN_UDEC16_HMAX - 1.f)
+					{
+						rounded = -GEN_UDEC16_HMAX - 1;
+						d.clamp_events++;
+					}
+					else
+					{
+						rounded = rule == GEN_U16_STOCH
+							? u16_stoch_round(y, seed,
+									  identity_base + k)
+							: (long)rintf(y);
+						if(rounded > GEN_UDEC16_HMAX
+						   || rounded < -GEN_UDEC16_HMAX)
+							d.clamp_events++;
+					}
 				}
 				int next = u16_clamp_h(rounded);
 				GEN_ASSERT(next >= -GEN_UDEC16_HMAX && next <= GEN_UDEC16_HMAX);
@@ -311,10 +376,10 @@ void gen_u16state_apply_update(const gen_u16state *start,
  * for a rename that cannot then succeed. */
 static int gen_ckpt_replace(const char *from, const char *to)
 {
-	if(rename(from, to) == 0) return 0;
-	if(remove(to) != 0) return -1;
-	return rename(from, to);
+	return rename(from, to) == 0 ? 0 : -1;
 }
+
+static unsigned long gen_u16_ckpt_seq = 0;
 
 int gen_u16state_save(const gen_u16state *s, const void *extra,
 		      size_t extra_len, const char *path)
@@ -333,12 +398,11 @@ int gen_u16state_save(const gen_u16state *s, const void *extra,
 	 * assertion below states the contract on a path that was
 	 * never dereferenced. */
 	const size_t plen = path ? strlen(path) : 0;
-	char *tmp = (char *)malloc(plen + 5);
+	char *tmp = (char *)malloc(plen + 32);
 	GEN_ASSERT(s != NULL && path != NULL);
 	GEN_ASSERT(extra != NULL || extra_len == 0);
 	if(!tmp) return -1;
-	strcpy(tmp, path);
-	strcat(tmp, ".tmp");
+	snprintf(tmp, plen + 32, "%s.%lu.tmp", path, ++gen_u16_ckpt_seq);
 	FILE *f = fopen(tmp, "wb");
 	if(!f)
 	{

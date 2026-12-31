@@ -52,20 +52,29 @@ void gen_udec16_quant_row(const float *w, int cols, uint8_t *codes, float *scale
 		float m = 0.f;
 		for(int k = 0; k < n; k++)
 		{
-			float a = fabsf(s0[k]);
+			float v = isfinite(s0[k]) ? s0[k] : 0.f;
+			float a = fabsf(v);
 			if(a > m)
 				m = a;
 		}
-		float sd = m > 0.f ? m / 99.99f : 1.f;
-		int zs = !(sd > 0.f);
+		float sd = (m > 0.f && isfinite(m)) ? m / 99.99f : 1.f;
+		int zs = !(sd > 0.f && isfinite(sd));
 		scales[gi] = zs ? 0.f : sd;
 		GEN_ASSERT(scales[gi] == 0.f || scales[gi] > 0.f);
 		uint8_t *gp = codes + (size_t)gi * (GEN_UDEC16_GROUP * 2);
 		for(int k = 0; k < GEN_UDEC16_GROUP; k++)
 		{
 			int hv = 0;
-			if(k < n && !zs)
-				hv = gen_udec16_clamp_h((int)rintf((s0[k] / sd) * 100.f));
+			if(k < n && !zs && isfinite(s0[k]))
+			{
+				float scaled = (s0[k] / sd) * 100.f;
+				if(scaled > (float)GEN_UDEC16_HMAX)
+					hv = GEN_UDEC16_HMAX;
+				else if(scaled < -(float)GEN_UDEC16_HMAX)
+					hv = -GEN_UDEC16_HMAX;
+				else
+					hv = gen_udec16_clamp_h((int)rintf(scaled));
+			}
 			GEN_ASSERT(hv >= -GEN_UDEC16_HMAX && hv <= GEN_UDEC16_HMAX);
 			gen_udec16_put(gp, k, (unsigned)(hv + GEN_UDEC16_HMAX));
 		}

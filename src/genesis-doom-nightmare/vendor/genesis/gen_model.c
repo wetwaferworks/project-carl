@@ -294,10 +294,23 @@ void gen_model_digest_file(const char *path, char out[65]) {
  * retried; on POSIX the first rename fails only where the remove
  * would fail as well, so a previous checkpoint is never given up
  * for a rename that cannot then succeed. */
+/* Atomic replacement: on POSIX rename(2) replaces atomically; on Windows
+ * win_compat.h maps rename() to MoveFileExA(REPLACE_EXISTING | WRITE_THROUGH).
+ * Never delete the existing checkpoint before a rename succeeds. */
 static int gen_ckpt_replace(const char *from, const char *to) {
-    if (rename(from, to) == 0) return 0;
-    if (remove(to) != 0) return -1;
-    return rename(from, to);
+    return rename(from, to) == 0 ? 0 : -1;
+}
+
+static unsigned long gen_ckpt_seq = 0;
+
+static int gen_model_all_finite(const gen_model *m) {
+    for (int fam = 0; fam < GEN_FAM_COUNT; fam++) {
+        size_t cnt = gen_counts[fam];
+        for (size_t k = 0; k < cnt; k++) {
+            if (!isfinite(m->fam[fam][k])) return 0;
+        }
+    }
+    return 1;
 }
 
 /* Bound on a checkpoint path for the transactional save's
@@ -327,9 +340,12 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
-    if (strlen(path) + 5 > sizeof tmp) return -1;
-    strcpy(tmp, path);
-    strcat(tmp, ".tmp");
+    if (!gen_model_all_finite(m)) return -1;
+    {
+        unsigned long seq = ++gen_ckpt_seq;
+        int n = snprintf(tmp, sizeof tmp, "%s.%lu.tmp", path, seq);
+        if (n < 0 || (size_t)n >= sizeof tmp) return -1;
+    }
     FILE *f = fopen(tmp, "wb");
     if (!f) return -1;
     int rc = -1;
@@ -400,17 +416,17 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
      * below states the contract on a path that was never
      * dereferenced. */
     const size_t plen = path ? strlen(path) : 0;
-    char *tmp = (char *)malloc(plen + 5);
+    char *tmp = (char *)malloc(plen + 32);
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
-    if (!tmp) {
+    if (!tmp || !gen_model_all_finite(m)) {
         free(codes);
         free(scales);
+        free(tmp);
         return -1;
     }
-    strcpy(tmp, path);
-    strcat(tmp, ".tmp");
+    snprintf(tmp, plen + 32, "%s.%lu.tmp", path, ++gen_ckpt_seq);
     FILE *f = fopen(tmp, "wb");
     if (!f) {
         free(codes);
@@ -458,6 +474,19 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
     return rc;
 }
 
+static int gen_udec16_validate_row(const uint8_t *codes, const float *scales,
+                                   size_t ngr) {
+    for (size_t g = 0; g < ngr; g++) {
+        if (!isfinite(scales[g]) || scales[g] < 0.0f) return 0;
+        const uint8_t *gp = codes + g * (GEN_UDEC16_GROUP * 2);
+        for (int k = 0; k < GEN_UDEC16_GROUP; k++) {
+            unsigned c = (unsigned)gp[2 * k] | ((unsigned)gp[2 * k + 1] << 8);
+            if (c > 2u * (unsigned)GEN_UDEC16_HMAX) return 0;
+        }
+    }
+    return 1;
+}
+
 static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
                                      size_t extra_cap, size_t *extra_len) {
     size_t ngr_max = gen_ckpt_buf_groups();
@@ -468,11 +497,6 @@ static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
     GEN_ASSERT(extra != NULL || extra_cap == 0);
     int rc = -1;
     uint32_t ver = 0;
-    /* Rule 1 (Pass R3-c): status flag and single exit. The &&
-     * chains keep the received read order and short-circuit at
-     * the same field on every failure path, so the stream
-     * position and the set of families decoded before a failure
-     * are the received code's exactly. */
     int ok = codes != NULL && scales != NULL;
     if (ok) ok = fread(&ver, sizeof ver, 1, f) == 1;
     if (ok) ok = ver == GEN_CKPT2_VERSION;
@@ -487,10 +511,15 @@ static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
             ok = fread(scales, sizeof(float), (size_t)ngr, f)
                     == (size_t)ngr
                 && fread(codes, 1, (size_t)ngr * GEN_UDEC16_GROUP * 2, f)
-                    == (size_t)ngr * GEN_UDEC16_GROUP * 2;
-            if (ok)
+                    == (size_t)ngr * GEN_UDEC16_GROUP * 2
+                && gen_udec16_validate_row(codes, scales, (size_t)ngr);
+            if (ok) {
                 gen_udec16_decode_row(codes, scales, (int)gen_counts[fam],
                                       m->fam[fam]);
+                for (size_t k = 0; k < gen_counts[fam] && ok; k++) {
+                    if (!isfinite(m->fam[fam][k])) ok = 0;
+                }
+            }
         }
     }
     if (ok) {
@@ -498,7 +527,8 @@ static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
         ok = fread(&elen, sizeof elen, 1, f) == 1
             && elen <= (uint64_t)extra_cap
             && (elen == 0
-                || fread(extra, 1, (size_t)elen, f) == (size_t)elen);
+                || fread(extra, 1, (size_t)elen, f) == (size_t)elen)
+            && fgetc(f) == EOF;
         if (ok && extra_len) *extra_len = (size_t)elen;
     }
     if (ok) rc = 0;
@@ -509,21 +539,31 @@ static int gen_checkpoint_load_gnck2(FILE *f, gen_model *m, void *extra,
 
 int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
                         size_t *extra_len, const char *path) {
+    gen_model *tmp_m = gen_model_create();
+    uint8_t *tmp_extra = (extra && extra_cap > 0)
+        ? (uint8_t *)malloc(extra_cap) : NULL;
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_cap == 0);
+    if (!tmp_m || (extra && extra_cap > 0 && !tmp_extra)) {
+        gen_model_free(tmp_m);
+        free(tmp_extra);
+        return -1;
+    }
     FILE *f = fopen(path, "rb");
-    if (!f) return -1;
+    if (!f) {
+        gen_model_free(tmp_m);
+        free(tmp_extra);
+        return -1;
+    }
     int rc = -1;
+    size_t tmp_elen = 0;
     char magic[5];
     uint32_t ver = 0;
-    /* Rule 1 (Pass R3-c): the GNCK2 dispatch and the GNCK1 path
-     * become two branches of one structured descent; the file is
-     * closed once, at the single exit, as before. Read order and
-     * failure positions match the received code field by field. */
     int ok = fread(magic, 1, 5, f) == 5;
     if (ok && memcmp(magic, GEN_CKPT2_MAGIC, 5) == 0) {
-        rc = gen_checkpoint_load_gnck2(f, m, extra, extra_cap, extra_len);
+        rc = gen_checkpoint_load_gnck2(f, tmp_m, tmp_extra,
+                                       extra ? extra_cap : 0, &tmp_elen);
     } else if (ok) {
         ok = memcmp(magic, GEN_CKPT_MAGIC, 5) == 0
             && fread(&ver, sizeof ver, 1, f) == 1
@@ -532,19 +572,32 @@ int gen_checkpoint_load(gen_model *m, void *extra, size_t extra_cap,
             uint64_t cnt = 0;
             ok = fread(&cnt, sizeof cnt, 1, f) == 1
                 && cnt == (uint64_t)gen_counts[fam]
-                && fread(m->fam[fam], sizeof(float), gen_counts[fam], f)
+                && fread(tmp_m->fam[fam], sizeof(float), gen_counts[fam], f)
                     == gen_counts[fam];
+            for (size_t k = 0; k < gen_counts[fam] && ok; k++) {
+                if (!isfinite(tmp_m->fam[fam][k])) ok = 0;
+            }
         }
         if (ok) {
             uint64_t elen = 0;
             ok = fread(&elen, sizeof elen, 1, f) == 1
-                && elen <= (uint64_t)extra_cap
+                && elen <= (uint64_t)(extra ? extra_cap : 0)
                 && (elen == 0
-                    || fread(extra, 1, (size_t)elen, f) == (size_t)elen);
-            if (ok && extra_len) *extra_len = (size_t)elen;
+                    || fread(tmp_extra, 1, (size_t)elen, f) == (size_t)elen)
+                && fgetc(f) == EOF;
+            if (ok) tmp_elen = (size_t)elen;
         }
         if (ok) rc = 0;
     }
     if (fclose(f) != 0) rc = -1;
+    if (rc == 0) {
+        for (int fam = 0; fam < GEN_FAM_COUNT; fam++)
+            memcpy(m->fam[fam], tmp_m->fam[fam],
+                   gen_counts[fam] * sizeof(float));
+        if (extra && tmp_elen > 0) memcpy(extra, tmp_extra, tmp_elen);
+        if (extra_len) *extra_len = tmp_elen;
+    }
+    gen_model_free(tmp_m);
+    free(tmp_extra);
     return rc;
 }

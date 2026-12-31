@@ -39,5 +39,13 @@ static inline ssize_t gd_getline(char **line, size_t *cap, FILE *f)
     return (ssize_t)n;
 }
 #define getline gd_getline
+#include <io.h>
+__declspec(dllimport) int __stdcall MoveFileExA(const char *src, const char *dst, unsigned long flags);
+static inline int gd_atomic_rename(const char *from, const char *to)
+{
+    /* MOVEFILE_REPLACE_EXISTING (0x1) | MOVEFILE_WRITE_THROUGH (0x8) */
+    return MoveFileExA(from, to, 0x00000009ul) ? 0 : -1;
+}
+#define rename gd_atomic_rename
 #endif
 #endif
