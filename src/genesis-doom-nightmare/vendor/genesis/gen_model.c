@@ -342,11 +342,16 @@ int gen_checkpoint_save(const gen_model *m, const void *extra,
     GEN_ASSERT(extra != NULL || extra_len == 0);
     if (!gen_model_all_finite(m)) return -1;
     {
-        unsigned long seq = ++gen_ckpt_seq;
-        int n = snprintf(tmp, sizeof tmp, "%s.%lu.tmp", path, seq);
+        /* The name carries this process's sequence number and the
+         * address of a static object, which differs between processes.
+         * Exclusive create ("wxb") never truncates a temporary file
+         * that already exists, for example one another process is
+         * writing; a collision fails the save and keeps the previous
+         * checkpoint. */
+        int n = snprintf(tmp, sizeof tmp, "%s.%lu.%p.tmp", path, ++gen_ckpt_seq, (const void *)&gen_ckpt_seq);
         if (n < 0 || (size_t)n >= sizeof tmp) return -1;
     }
-    FILE *f = fopen(tmp, "wb");
+    FILE *f = fopen(tmp, "wxb");
     if (!f) return -1;
     int rc = -1;
     uint32_t ver = GEN_CKPT_VERSION;
@@ -416,7 +421,7 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
      * below states the contract on a path that was never
      * dereferenced. */
     const size_t plen = path ? strlen(path) : 0;
-    char *tmp = (char *)malloc(plen + 32);
+    char *tmp = (char *)malloc(plen + 64);
     GEN_ASSERT(m != NULL);
     GEN_ASSERT(path != NULL);
     GEN_ASSERT(extra != NULL || extra_len == 0);
@@ -426,8 +431,9 @@ int gen_checkpoint_save_udec16(const gen_model *m, const void *extra,
         free(tmp);
         return -1;
     }
-    snprintf(tmp, plen + 32, "%s.%lu.tmp", path, ++gen_ckpt_seq);
-    FILE *f = fopen(tmp, "wb");
+    /* Exclusive create with a process-distinct name, as in gen_checkpoint_save. */
+    snprintf(tmp, plen + 64, "%s.%lu.%p.tmp", path, ++gen_ckpt_seq, (const void *)&gen_ckpt_seq);
+    FILE *f = fopen(tmp, "wxb");
     if (!f) {
         free(codes);
         free(scales);

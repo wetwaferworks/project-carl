@@ -16,7 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/stat.h>
+
+#include "path_same.h"
 
 static long file_size(const char *path)
 {
@@ -315,14 +316,10 @@ int main(int argc, char **argv)
 		fprintf(stderr, "gnck_convert: refusing to overwrite input path '%s'\n", r.in_path);
 		return 1;
 	}
+	if(gd_same_file(r.in_path, r.out_path))
 	{
-		struct stat sa, sb;
-		if(stat(r.in_path, &sa) == 0 && stat(r.out_path, &sb) == 0
-		   && sa.st_ino != 0 && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino)
-		{
-			fprintf(stderr, "gnck_convert: input and output refer to the same file\n");
-			return 1;
-		}
+		fprintf(stderr, "gnck_convert: input and output refer to the same file\n");
+		return 1;
 	}
 	if(conv_check_input(r.in_path))
 		return 1;
