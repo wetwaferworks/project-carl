@@ -59,4 +59,10 @@ fi
 # Rule 8 directive census, and the gcc -fanalyzer disposition gate run on
 # every build; a gate failure fails the build. See gates/README.md. The
 # LeakSanitizer test configuration is gates/run_lsan.sh.
+gcc -std=gnu11 $CF $INC -c tests/test_genesis_core.c -o build/linux/test_genesis_core.o
+gcc -o build/linux/test_genesis_core build/linux/test_genesis_core.o $GENOBJS build/linux/gen_tasks.o build/linux/gen_e.o build/linux/gen_u16train.o build/linux/pet_emotion_probe.o -lm
+gcc -std=gnu11 $CF $INC -c tests/test_learner_and_render.c -o build/linux/test_learner_and_render.o
+LR_OBJS=$(echo "$OBJS" | sed "s|build/linux/main.o||")
+gcc -o build/linux/test_learner_and_render build/linux/test_learner_and_render.o $LR_OBJS -lm -lpthread
+echo "Built build/linux/test_genesis_core and build/linux/test_learner_and_render"
 bash gates/run_gates.sh

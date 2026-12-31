@@ -12,7 +12,7 @@ del /q build\win\*.o 2>nul
 for %%f in (vendor\genesis\gen_model.c vendor\genesis\gen_udec16.c vendor\genesis\gen_forward.c vendor\genesis\gen_backward.c vendor\genesis\gen_journal.c vendor\genesis\gen_learn.c vendor\genesis\gen_tasks.c vendor\genesis\gen_e.c vendor\genesis\gen_audit.c vendor\genesis\gen_u16train.c vendor\mjolnir\mj_hash.c vendor\mjolnir\mj_common.c vendor\pchie\src\pet_emotion_probe.c src\learner.c src\learner_u16.c src\render.c src\main.c src\doom_env.c) do (
   %CC% %CF% %INC% -c %%f -o build\win\%%~nf.o || goto fail
 )
-for %%f in (tools\gnck_convert.c tools\gnck_eval.c tools\u16_check.c) do (
+for %%f in (tools\gnck_convert.c tools\gnck_eval.c tools\u16_check.c tests\test_genesis_core.c tests\test_learner_and_render.c) do (
   %CC% %CF% %INC% -c %%f -o build\win\%%~nf.o || goto fail
 )
 for %%f in (vendor\hs-doom\src\doom\*.c vendor\hs-doom\src\hs_doom.c) do (
@@ -25,6 +25,8 @@ set COMMONOBJS=%GENOBJS% build\win\pet_emotion_probe.o build\win\render.o build\
 %CC% -o build\win\gnck_convert.exe build\win\gnck_convert.o %GENOBJS% -lm -static || goto fail
 %CC% -o build\win\gnck_eval.exe build\win\gnck_eval.o %GENOBJS% build\win\gen_tasks.o build\win\gen_e.o -lm -static || goto fail
 %CC% -o build\win\u16_check.exe build\win\u16_check.o %GENOBJS% build\win\gen_tasks.o build\win\gen_e.o build\win\gen_u16train.o -lm -static || goto fail
+%CC% -o build\win\test_genesis_core.exe build\win\test_genesis_core.o %GENOBJS% build\win\gen_tasks.o build\win\gen_e.o build\win\gen_u16train.o build\win\pet_emotion_probe.o -lm -static || goto fail
+%CC% -o build\win\test_learner_and_render.exe build\win\test_learner_and_render.o %GENOBJS% build\win\pet_emotion_probe.o build\win\render.o build\win\learner.o build\win\doom_env.o build\win\hs_*.o -lm -lgdi32 -luser32 -static || goto fail
 where python >nul 2>nul
 if %errorlevel%==0 (
   python -B gates\alloc_loop_gate.py || goto fail
