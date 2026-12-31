@@ -425,6 +425,12 @@ void gen_learn_ws_free(gen_learn_ws *ws);
  * fresh one at every read. gen_learn above is the owning
  * convenience form: it creates and frees a workspace per call
  * and is therefore not for use inside loops. */
+int gen_learn_validate_grad_into(gen_model *live, const gen_config *cfg,
+                                 const gen_policy *pol,
+                                 const gen_example *train_batch,
+                                 size_t n_train,
+                                 float *const grads[GEN_FAM_COUNT],
+                                 gen_learn_ws *ws);
 int gen_learn_into(gen_model *live, const gen_config *cfg,
                    const gen_policy *policy,
                    const gen_example *train_batch, size_t n_train,

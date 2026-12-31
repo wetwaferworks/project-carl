@@ -371,7 +371,9 @@ static int learn_fd_probes_ok(gen_model *live, const gen_config *cfg,
                             ws->one, ws->bwd);
         an = ws->one[fam][idx];
         float denom = fabsf(fd) > 1.0f ? fabsf(fd) : 1.0f;
-        if (fabsf(an - fd) / denom >= 1e-2f) validated = 0;
+        if (!isfinite(fd) || !isfinite(an)
+            || fabsf(an - fd) / denom >= 1e-2f)
+            validated = 0;
     }
     return validated;
 }
@@ -405,7 +407,8 @@ static int learn_grad_validated(gen_model *live,
                 ss += (double)ws->grads[f][k]
                     * ws->grads[f][k];
         }
-        if (sqrt(ss) > (double)pol->grad_norm_bound) validated = 0;
+        if (!isfinite(ss) || sqrt(ss) > (double)pol->grad_norm_bound)
+            validated = 0;
     }
     res->grad_validated = validated;
     if (!validated) {
@@ -416,6 +419,34 @@ static int learn_grad_validated(gen_model *live,
         return 0;
     }
     return 1;
+}
+
+int gen_learn_validate_grad_into(gen_model *live, const gen_config *cfg,
+                                 const gen_policy *pol,
+                                 const gen_example *train_batch,
+                                 size_t n_train,
+                                 float *const grads[GEN_FAM_COUNT],
+                                 gen_learn_ws *ws) {
+    GEN_ASSERT(live != NULL && cfg != NULL && pol != NULL);
+    GEN_ASSERT(train_batch != NULL && n_train > 0 && grads != NULL && ws != NULL);
+    int validated = learn_fd_probes_ok(live, cfg, train_batch, n_train, ws);
+    for (int f = 0; f < GEN_FAM_COUNT && validated; f++) {
+        size_t cnt = gen_model_family_count(f);
+        for (size_t k = 0; k < cnt; k++) {
+            if (!isfinite(grads[f][k])) { validated = 0; break; }
+        }
+    }
+    if (validated && pol->grad_norm_bound > 0.0f) {
+        double ss = 0.0;
+        for (int f = 0; f < GEN_FAM_COUNT; f++) {
+            size_t cnt = gen_model_family_count(f);
+            for (size_t k = 0; k < cnt; k++)
+                ss += (double)grads[f][k] * grads[f][k];
+        }
+        if (!isfinite(ss) || sqrt(ss) > (double)pol->grad_norm_bound)
+            validated = 0;
+    }
+    return validated;
 }
 
 /* S8 CANDIDATE_UPDATED: candidate only; live untouched. The
