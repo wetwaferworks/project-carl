@@ -259,6 +259,7 @@ static struct {
     int stop;
     unsigned gen;                /* dispatch generation */
     int finished;                /* workers done in this generation */
+    int active;                  /* workers assigned in this generation */
     par_part *part[POOL_MAX];
     pthread_t th[POOL_MAX];
     pthread_mutex_t mu;
@@ -276,7 +277,12 @@ static void *pool_worker(void *p)
         if (g_pool.stop) { pthread_mutex_unlock(&g_pool.mu); return NULL; }
         seen = g_pool.gen;
         pthread_mutex_unlock(&g_pool.mu);
-        par_main(g_pool.part[k]);
+        /* A dispatch may use fewer workers than the pool holds.
+         * Unassigned workers skip the work, but still report done so
+         * the dispatcher can wait until every worker has finished
+         * with this generation before the next one reuses the parts. */
+        if (k < g_pool.active)
+            par_main(g_pool.part[k]);
         pthread_mutex_lock(&g_pool.mu);
         g_pool.finished++;
         pthread_cond_signal(&g_pool.cv_done);
@@ -367,12 +373,13 @@ static void par_for(int n, int threads, par_body body, par_task *task)
         pthread_mutex_lock(&g_pool.mu);
         for (t = 1; t < threads; t++) g_pool.part[t - 1] = &parts[t];
         g_pool.finished = 0;
+        g_pool.active = threads - 1;
         g_pool.gen++;
         pthread_cond_broadcast(&g_pool.cv_go);
         pthread_mutex_unlock(&g_pool.mu);
         par_main(&parts[0]);
         pthread_mutex_lock(&g_pool.mu);
-        while (g_pool.finished < threads - 1) pthread_cond_wait(&g_pool.cv_done, &g_pool.mu);
+        while (g_pool.finished < g_pool.n) pthread_cond_wait(&g_pool.cv_done, &g_pool.mu);
         pthread_mutex_unlock(&g_pool.mu);
         return;
     }

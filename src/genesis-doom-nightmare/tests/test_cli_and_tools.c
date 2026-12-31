@@ -156,7 +156,8 @@ static void test_convert(const char *tmp, const char *conv, const char *eval)
     }
     CHECK(same_bytes("INPUT.gnck", "INPUT.copy"), "input remains the original GNCK1 after alias attempts");
 
-    if (cwd[0]) chdir_to(cwd);
+    if (cwd[0] && chdir_to(cwd) != 0)
+        CHECK(0, "return to the original directory");
 
     snprintf(cmd, sizeof cmd, "\"%s\" > cli_out.txt 2>&1", eval);
     CHECK(run_cmd(cmd) != 0, "gnck_eval without arguments fails");

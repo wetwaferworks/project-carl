@@ -62,7 +62,7 @@ fi
 # LeakSanitizer test configuration is gates/run_lsan.sh.
 gcc -std=gnu11 $CF $INC -c vendor/mjolnir/mj_par.c -o build/linux/mj_par.o
 gcc -std=gnu11 $CF $INC -c tests/test_genesis_core.c -o build/linux/test_genesis_core.o
-gcc -o build/linux/test_genesis_core build/linux/test_genesis_core.o $GENOBJS build/linux/gen_tasks.o build/linux/gen_e.o build/linux/gen_u16train.o build/linux/pet_emotion_probe.o build/linux/gen_audit.o build/linux/mj_par.o -lm
+gcc -o build/linux/test_genesis_core build/linux/test_genesis_core.o $GENOBJS build/linux/gen_tasks.o build/linux/gen_e.o build/linux/gen_u16train.o build/linux/pet_emotion_probe.o build/linux/gen_audit.o build/linux/mj_par.o -lm -lpthread
 gcc -std=gnu11 $CF $INC -c tests/test_learner_and_render.c -o build/linux/test_learner_and_render.o
 LR_OBJS=$(echo "$OBJS" | sed "s|build/linux/main.o||")
 gcc -o build/linux/test_learner_and_render build/linux/test_learner_and_render.o $LR_OBJS -lm -lpthread
