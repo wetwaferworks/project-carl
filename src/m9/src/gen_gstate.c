@@ -458,3 +458,59 @@ int gen_gstate_load(gen_gstate *gs, const char *path)
 	gen_gstate_free(tmp);
 	return 0;
 }
+
+/* ---- Item 1 harness additions ---- */
+
+void gen_gstate_decode_space_ledger(const gen_gstate *gs, int space,
+				    float *out, int use_ledger)
+{
+	uint32_t n;
+	uint32_t i;
+	GEN_ASSERT(gs != NULL && out != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	if(!use_ledger)
+	{
+		gen_gstate_decode_space(gs, space, out);
+		return;
+	}
+	n = gen_space_lookup(space)->grown_count;
+	for(i = 0; i < n; i++)
+	{
+		uint32_t g = i / 128u;
+		float gm = gs->scales[space][g] / 100.f;
+		int cnt = (int)(gs->codes[space][2u * i] |
+				(gs->codes[space][2u * i + 1u] << 8)) -
+			  GEN_UDEC16_HMAX;
+		out[i] = ((float)cnt + gs->residual[space][i]) * gm;
+	}
+}
+
+uint64_t gen_gstate_zero_scale_groups(const gen_gstate *gs, int space)
+{
+	uint32_t ng;
+	uint32_t g;
+	uint64_t z = 0;
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	ng = (gen_space_lookup(space)->grown_count + 127u) / 128u;
+	for(g = 0; g < ng; g++)
+		if(gs->scales[space][g] <= 0.f) z++;
+	return z;
+}
+
+float gen_gstate_group_scale(const gen_gstate *gs, int space,
+			     uint32_t group)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	return gs->scales[space][group];
+}
+
+int gen_gstate_count_at(const gen_gstate *gs, int space, uint32_t idx)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	return (int)(gs->codes[space][2u * idx] |
+		     (gs->codes[space][2u * idx + 1u] << 8)) -
+	       GEN_UDEC16_HMAX;
+}

@@ -93,6 +93,23 @@ uint64_t gen_gstate_residual_nonzero(const gen_gstate *gs, int space);
 float gen_gstate_residual_at(const gen_gstate *gs, int space,
 			     uint32_t idx);
 
+
+/* ---- Item 1 harness additions (run-crew code under
+ * PROTOCOL-ITEM1.md; the tree's gen_gstate is untouched) ---- */
+
+/* Decode one space with the Arm 1B ledger rule: when
+ * use_ledger is nonzero, out[k] = (count_k + residual_k) x
+ * (scale_group / 100); when zero, identical to
+ * gen_gstate_decode_space. */
+void gen_gstate_decode_space_ledger(const gen_gstate *gs, int space,
+				    float *out, int use_ledger);
+
+/* Census helpers for the run manifest and the harness gate. */
+uint64_t gen_gstate_zero_scale_groups(const gen_gstate *gs, int space);
+float gen_gstate_group_scale(const gen_gstate *gs, int space,
+			     uint32_t group);
+int gen_gstate_count_at(const gen_gstate *gs, int space, uint32_t idx);
+
 #ifdef __cplusplus
 }
 #endif

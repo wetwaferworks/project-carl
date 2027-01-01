@@ -253,6 +253,37 @@ uint64_t gen_grown_scratch_arena_cap(const gen_grown *gm);
  * extension runs). */
 uint64_t gen_grown_hemi_arena_cap(const gen_grown *gm);
 
+
+/* ---- Item 1 harness additions (run-crew code under
+ * PROTOCOL-ITEM1.md; the tree's gen_grown is untouched) ---- */
+
+/* Arm 1B switch: when set nonzero before create's loads and
+ * left set, every decode of a space into the working model
+ * (forward and candidate formation alike, including the
+ * post-commit reload) uses the ledger rule of
+ * gen_gstate_decode_space_ledger. Default off: Arm 1A, the
+ * grown learn exactly as built. */
+void gen_grown_set_ledger_read(gen_grown *gm, int on);
+
+/* Reload every loaded matrix from the grid under the current
+ * ledger switch (the same loads the learn finish performs). */
+int gen_grown_reload(gen_grown *gm);
+
+/* Per-space apply census of the most recent learn_full
+ * transaction (proposed moved, clamp events, sat candidates
+ * per space, canonical order). */
+uint64_t gen_grown_last_moved(const gen_grown *gm, int space);
+uint64_t gen_grown_last_clamp(const gen_grown *gm, int space);
+uint64_t gen_grown_last_sat(const gen_grown *gm, int space);
+
+/* Forward-only validation: the hemisphere-inclusive forward
+ * at cycles, then the trunk MSE against target computed in
+ * library arithmetic exactly as the learn transaction
+ * computes its pre loss. Requires the extension. */
+int gen_grown_validate_full(gen_grown *gm, const uint8_t *h0,
+			    int cycles, const uint8_t *target,
+			    float *loss_out);
+
 #ifdef __cplusplus
 }
 #endif

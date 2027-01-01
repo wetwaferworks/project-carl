@@ -76,6 +76,10 @@ struct gen_grown {
 	uint8_t inv512[GROWN_VB];
 	uint8_t two_div_256[GROWN_VB];
 	uint8_t two_div_512[GROWN_VB];
+	int ledger_read; /* Item 1 harness: Arm 1B decode switch */
+	uint64_t last_moved[GEN_SPACE_COUNT];
+	uint64_t last_clamp[GEN_SPACE_COUNT];
+	uint64_t last_sat[GEN_SPACE_COUNT];
 };
 
 /* ---- small library-only helpers (allocation-free) ---- */
@@ -181,7 +185,8 @@ static int grown_load_flat(gen_grown *gm, int space, udec_matrix *flat)
 	GEN_ASSERT(gm != NULL && flat != NULL);
 	GEN_ASSERT(info != NULL);
 	if(!buf) return -1;
-	gen_gstate_decode_space(gm->gs, space, buf);
+	gen_gstate_decode_space_ledger(gm->gs, space, buf,
+				       gm->ledger_read);
 	udec_arena_reset(&gm->scratch);
 	if(udec_matrix_init(&gm->scratch, flat, UDEC16,
 			    count / GEN_GROWN_LATENT_DIM,
@@ -1503,6 +1508,9 @@ static void grown_commit_one_full(grown_learn_full_ctx *c,
 	gen_u16_diag dg;
 	gen_gstate_apply_space(c->gm->gs, space, c->gm->cand[space],
 			       rule, seed, &dg);
+	c->gm->last_moved[space] = dg.proposed_moved;
+	c->gm->last_clamp[space] = dg.clamp_events;
+	c->gm->last_sat[space] = dg.sat_candidate;
 	if(res)
 	{
 		res->proposed_moved += dg.proposed_moved;
@@ -1590,4 +1598,68 @@ int gen_grown_learn_full(gen_grown *gm, const uint8_t *h0,
 	if(grown_learn_full_latent(&c) != 0) return -1;
 	grown_learn_full_commit(&c, rule, seed, res);
 	return grown_learn_full_finish(&c, res);
+}
+
+/* ---- Item 1 harness additions ---- */
+
+void gen_grown_set_ledger_read(gen_grown *gm, int on)
+{
+	GEN_ASSERT(gm != NULL);
+	gm->ledger_read = on ? 1 : 0;
+}
+
+uint64_t gen_grown_last_moved(const gen_grown *gm, int space)
+{
+	GEN_ASSERT(gm != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	return gm->last_moved[space];
+}
+
+uint64_t gen_grown_last_clamp(const gen_grown *gm, int space)
+{
+	GEN_ASSERT(gm != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	return gm->last_clamp[space];
+}
+
+uint64_t gen_grown_last_sat(const gen_grown *gm, int space)
+{
+	GEN_ASSERT(gm != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	return gm->last_sat[space];
+}
+
+int gen_grown_reload(gen_grown *gm)
+{
+	GEN_ASSERT(gm != NULL);
+	if(grown_load_all(gm) != 0) return -1;
+	if(gm->hemi.cap != 0 && grown_load_hemispheres(gm) != 0)
+		return -1;
+	return 0;
+}
+
+int gen_grown_validate_full(gen_grown *gm, const uint8_t *h0,
+			    int cycles, const uint8_t *target,
+			    float *loss_out)
+{
+	grown_ws_full ws;
+	uint8_t ybuf[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
+	uint8_t dbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
+	uint8_t sbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
+	uint8_t loss_val[GROWN_VB];
+	uint8_t *hfin;
+	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
+	GEN_ASSERT(loss_out != NULL);
+	if(gm->hemi.cap == 0) return -1;
+	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(grown_ws_full_init(gm, &ws, 0) != 0) return -1;
+	hfin = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	if(!hfin) return -1;
+	if(grown_run_full(gm, h0, cycles, &ws, hfin, NULL) != 0)
+		return -1;
+	if(udec_matrix_matvec(&gm->jread, hfin, ybuf) != UDEC_OK)
+		return -1;
+	*loss_out = grown_mse(ybuf, target, GEN_GROWN_CONTEXT_DIM,
+			      gm->inv256, dbuf, sbuf, loss_val);
+	return 0;
 }
