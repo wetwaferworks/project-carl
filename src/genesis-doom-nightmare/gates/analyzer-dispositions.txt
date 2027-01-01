@@ -42,3 +42,29 @@
 # its "no execution path closes the stream twice" sentence does
 # not survive the close-failure path.
 
+# UDEC16 adoption record, 2027-01-01: the analyzer gate on the
+# reconciled main a421085 (Cortana's 2026-12-30/31 sync, 25 commits
+# over the bench f0950ef) reports four findings that do not fire on
+# f0950ef under the same qualification compiler (GCC 13.3): the
+# file-leak and malloc-leak pair at the checkpoint temporary-file
+# retry loop of each transactional GNCK2 writer,
+# gen_checkpoint_save_udec16 (vendor/genesis/gen_model.c) and
+# gen_u16state_save (vendor/genesis/gen_u16train.c). Both sites are
+# the process-id temporary-name code the sync added. Disposition:
+# FALSE POSITIVE, hand proof: the loop runs only while !f
+# (for (attempt = 0; attempt < 32 && !f; attempt++)), fopen is the
+# sole assignment to f inside it, so an iteration with f already
+# open is unreachable and f is never overwritten while open; at
+# most one FILE is ever held. Past the loop, the !f exit frees the
+# temporary path buffer and returns; every other path reaches the
+# tail, which closes f exactly once (the success block closes it
+# and sets f = NULL; the tail's if (f) fclose(f) covers the
+# failure paths) and frees the buffer unconditionally
+# (gen_checkpoint_save_udec16 also frees codes and scales on both
+# early returns and at the tail). The analyzer's leak path needs
+# the unreachable second iteration. Recorded by the UDEC16
+# adoption pass; no C source was changed for these findings.
+vendor/genesis/gen_model.c | -Wanalyzer-file-leak | f | false positive: fopen retry loop runs only while !f, so f is never overwritten while open; the tail closes f exactly once on every path (UDEC16 adoption record, 2027-01-01).
+vendor/genesis/gen_model.c | -Wanalyzer-malloc-leak | f | false positive: same site and proof as the file-leak finding above; the claimed leak is the FILE stream, and the path buffer is freed on every path (UDEC16 adoption record, 2027-01-01).
+vendor/genesis/gen_u16train.c | -Wanalyzer-file-leak | f | false positive: fopen retry loop runs only while !f, so f is never overwritten while open; the tail closes f exactly once on every path (UDEC16 adoption record, 2027-01-01).
+vendor/genesis/gen_u16train.c | -Wanalyzer-malloc-leak | f | false positive: same site and proof as the file-leak finding above; the claimed leak is the FILE stream, and the path buffer is freed on every path (UDEC16 adoption record, 2027-01-01).
