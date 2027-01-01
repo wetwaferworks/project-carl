@@ -526,221 +526,304 @@ static int grown_form_candidate(gen_grown *gm, const udec_matrix *w,
 	return 0;
 }
 
-int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
-		    const uint8_t *target, int cycles,
-		    const char *lr_text, int rule, uint64_t seed,
-		    gen_grown_learn_result *res)
-{
-	static const char *const INV_CYCLES[GEN_GROWN_CYCLES_MAX + 1] =
-		{ "", "1", "0.5", "0.333333333333", "0.25" };
+/* ---- the learn transaction, in stages ----
+ *
+ * One transaction, decomposed at its stage boundaries so each
+ * stage's arena lifetimes read in their own function (Rule 4):
+ * begin (parse, workspace, forward), trunk (loss and output
+ * gradient), backward (the transposed recursion), one candidate
+ * stage per trained space, commit (the V2 applies), finish
+ * (reload, post loss, grade mean). The stages share one context
+ * declared on gen_grown_learn's stack at its declaration scope;
+ * nothing in the stages allocates. The decomposition is a pure
+ * code motion: the stages run the original operations in the
+ * original order on the original buffers. */
+
+/* The transaction's shared state: the workspace and trace, the
+ * backward pass's vectors and per-cycle blocks, the transposes,
+ * and the value buffers the stages hand to each other. Every
+ * pointer borrows the act arena or the caller's storage; the
+ * struct itself lives on gen_grown_learn's stack. */
+typedef struct grown_learn_ctx {
+	gen_grown *gm;
 	grown_ws ws;
+	const uint8_t *h0;
+	const uint8_t *target;
+	int cycles;
 	gen_grown_forward_result fres;
 	uint8_t lr_val[GROWN_VB];
 	uint8_t loss_val[GROWN_VB];
 	uint8_t ybuf[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
 	uint8_t dbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
 	uint8_t sbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
-	uint8_t *dy = NULL;
-	uint8_t *dh = NULL;
-	uint8_t *dhl = NULL;
-	uint8_t *dhc = NULL;
-	uint8_t *dctx = NULL;
-	uint8_t *dpred = NULL;
-	uint8_t *hfin = NULL;
-	uint8_t *du_block = NULL;
-	uint8_t *dctx_block = NULL;
+	uint8_t *dy;
+	uint8_t *dh;
+	uint8_t *dhl;
+	uint8_t *dhc;
+	uint8_t *dctx;
+	uint8_t *dpred;
+	uint8_t *hfin;
+	uint8_t *du_block;
+	uint8_t *dctx_block;
 	udec_matrix latent_t;
 	udec_matrix jread_t;
 	udec_matrix jwrite_t;
-	udec_matrix grad;
-	udec_matrix tmp;
-	gen_u16_diag dg;
-	float grade_sum_f = 0.f;
-	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
-	GEN_ASSERT(lr_text != NULL);
-	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
-	if(udec_parse(UDEC16, lr_text, lr_val) != UDEC_OK) return -1;
-	if(grown_ws_init(gm, &ws, 1) != 0) return -1;
-	dy = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
-	dh = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
-	dhl = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
-	dhc = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
-	dctx = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
-	dpred = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
-	hfin = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
-	du_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
-					      GEN_GROWN_LATENT_DIM);
-	dctx_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
-						GEN_GROWN_CONTEXT_DIM);
-	if(!dy || !dh || !dhl || !dhc || !dctx || !dpred || !hfin ||
-	    !du_block || !dctx_block)
-		return -1;
-	if(grown_run(gm, h0, cycles, &ws, hfin, &fres) != 0) return -1;
+} grown_learn_ctx;
 
-	/* Trunk loss and its output gradient, in library ops. */
-	if(udec_matrix_matvec(&gm->jread, hfin, ybuf) != UDEC_OK)
+/* Begin: parse the rate, acquire the workspace and the
+ * backward vectors from the act arena, and run the forward
+ * cycles into the trace. */
+static int grown_learn_begin(grown_learn_ctx *c, gen_grown *gm,
+			     const uint8_t *h0, const uint8_t *target,
+			     int cycles, const char *lr_text)
+{
+	c->gm = gm;
+	c->h0 = h0;
+	c->target = target;
+	c->cycles = cycles;
+	if(udec_parse(UDEC16, lr_text, c->lr_val) != UDEC_OK)
+		return -1;
+	if(grown_ws_init(gm, &c->ws, 1) != 0) return -1;
+	c->dy = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	c->dh = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dhl = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dhc = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dctx = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	c->dpred = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	c->hfin = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->du_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
+					       GEN_GROWN_LATENT_DIM);
+	c->dctx_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
+						 GEN_GROWN_CONTEXT_DIM);
+	if(!c->dy || !c->dh || !c->dhl || !c->dhc || !c->dctx ||
+	    !c->dpred || !c->hfin || !c->du_block || !c->dctx_block)
+		return -1;
+	return grown_run(gm, h0, cycles, &c->ws, c->hfin, &c->fres);
+}
+
+/* Trunk: the output loss and its gradient, in library ops. */
+static int grown_learn_trunk(grown_learn_ctx *c,
+			     gen_grown_learn_result *res)
+{
+	if(udec_matrix_matvec(&c->gm->jread, c->hfin, c->ybuf) !=
+	   UDEC_OK)
 		return -1;
 	{
-		float lp = grown_mse(ybuf, target, GEN_GROWN_CONTEXT_DIM,
-				     gm->inv256, dbuf, sbuf, loss_val);
+		float lp = grown_mse(c->ybuf, c->target,
+				     GEN_GROWN_CONTEXT_DIM,
+				     c->gm->inv256, c->dbuf, c->sbuf,
+				     c->loss_val);
 		if(res) res->loss_pre = lp;
 	}
-	(void)udec_sub_batch(UDEC16, ybuf, target, dy,
+	(void)udec_sub_batch(UDEC16, c->ybuf, c->target, c->dy,
 			     GEN_GROWN_CONTEXT_DIM);
-	grown_vec_scale(dy, gm->two_div_256, GEN_GROWN_CONTEXT_DIM, dy);
+	grown_vec_scale(c->dy, c->gm->two_div_256,
+			GEN_GROWN_CONTEXT_DIM, c->dy);
+	return 0;
+}
 
-	/* Pass 1: the backward recursion over the transposes.
-	 * The transposes are acquired at this declaration scope;
-	 * the loop only runs library matvecs and adds. */
+/* Backward: the recursion over the transposes. The transposes
+ * are acquired at this function's declaration scope in the
+ * scratch arena; the loop only runs library matvecs and adds,
+ * filling the per-cycle du/dctx blocks the candidate stages
+ * consume. */
+static int grown_learn_backward(grown_learn_ctx *c)
+{
+	gen_grown *gm = c->gm;
 	udec_arena_reset(&gm->scratch);
-	if(udec_matrix_init(&gm->scratch, &latent_t, UDEC16,
+	if(udec_matrix_init(&gm->scratch, &c->latent_t, UDEC16,
 			    GEN_GROWN_LATENT_DIM,
 			    GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &jread_t, UDEC16,
+	    udec_matrix_init(&gm->scratch, &c->jread_t, UDEC16,
 			     GEN_GROWN_LATENT_DIM,
 			     GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &jwrite_t, UDEC16,
+	    udec_matrix_init(&gm->scratch, &c->jwrite_t, UDEC16,
 			     GEN_GROWN_CONTEXT_DIM,
 			     GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-	    udec_matrix_transpose(&gm->latent, &latent_t) != UDEC_OK ||
-	    udec_matrix_transpose(&gm->jread, &jread_t) != UDEC_OK ||
-	    udec_matrix_transpose(&gm->jwrite, &jwrite_t) != UDEC_OK)
+	    udec_matrix_transpose(&gm->latent, &c->latent_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->jread, &c->jread_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->jwrite, &c->jwrite_t) !=
+		    UDEC_OK)
 		return -1;
-	if(udec_matrix_matvec(&jread_t, dy, dh) != UDEC_OK) return -1;
-	for(int t = cycles - 1; t >= 0; t--)
+	if(udec_matrix_matvec(&c->jread_t, c->dy, c->dh) != UDEC_OK)
+		return -1;
+	for(int t = c->cycles - 1; t >= 0; t--)
 	{
-		uint8_t *du_t = du_block + (size_t)t *
-						   GEN_GROWN_LATENT_DIM *
-						   GROWN_VB;
-		uint8_t *dctx_t = dctx_block + (size_t)t *
-						       GEN_GROWN_CONTEXT_DIM *
-						       GROWN_VB;
-		memcpy(du_t, dh, (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&jwrite_t, dh, dctx_t) != UDEC_OK ||
-		    udec_matrix_matvec(&latent_t, dh, dhl) != UDEC_OK ||
-		    udec_matrix_matvec(&jread_t, dctx_t, dhc) != UDEC_OK ||
-		    udec_add_batch(UDEC16, dhl, dhc, dh,
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		uint8_t *dctx_t = c->dctx_block + (size_t)t *
+							  GEN_GROWN_CONTEXT_DIM *
+							  GROWN_VB;
+		memcpy(du_t, c->dh,
+		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+		if(udec_matrix_matvec(&c->jwrite_t, c->dh, dctx_t) !=
+			    UDEC_OK ||
+		    udec_matrix_matvec(&c->latent_t, c->dh, c->dhl) !=
+			    UDEC_OK ||
+		    udec_matrix_matvec(&c->jread_t, dctx_t, c->dhc) !=
+			    UDEC_OK ||
+		    udec_add_batch(UDEC16, c->dhl, c->dhc, c->dh,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
 			return -1;
 	}
+	return 0;
+}
 
-	/* Pass 2, per space: gradient accumulation (library
-	 * matmul outer products), then the candidate. Every
-	 * block resets the scratch at its own declaration scope
-	 * and acquires its matrices before its loops. */
+/* One candidate stage's gradient pair, acquired in the scratch
+ * arena at the stage's declaration scope. */
+static int grown_learn_grad_pair(gen_grown *gm, udec_matrix *grad,
+				 udec_matrix *tmp, uint32_t rows,
+				 uint32_t cols)
+{
 	udec_arena_reset(&gm->scratch);
-	if(udec_matrix_init(&gm->scratch, &grad, UDEC16,
-			    GEN_GROWN_SKETCH_DIM,
-			    GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &tmp, UDEC16,
-			     GEN_GROWN_SKETCH_DIM,
-			     GEN_GROWN_LATENT_DIM) != UDEC_OK)
+	if(udec_matrix_init(&gm->scratch, grad, UDEC16, rows, cols) !=
+		    UDEC_OK ||
+	    udec_matrix_init(&gm->scratch, tmp, UDEC16, rows, cols) !=
+		    UDEC_OK)
 		return -1;
-	for(int t = 0; t < cycles; t++)
+	return 0;
+}
+
+/* JEPA candidate: the prediction gradient per cycle (the
+ * realized sketch held constant, per the design), accumulated
+ * as outer products over the trace, then the candidate. */
+static int grown_learn_jepa(grown_learn_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_SKETCH_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
 	{
-		(void)udec_sub_batch(UDEC16, ws.pred_stash[t],
-				     ws.real_stash[t], dpred,
+		(void)udec_sub_batch(UDEC16, c->ws.pred_stash[t],
+				     c->ws.real_stash[t], c->dpred,
 				     GEN_GROWN_SKETCH_DIM);
-		grown_vec_scale(dpred, gm->two_div_512,
-				GEN_GROWN_SKETCH_DIM, dpred);
-		if(grown_grad_outer(&grad, dpred, GEN_GROWN_SKETCH_DIM,
-				    ws.h_stash[t], GEN_GROWN_LATENT_DIM,
-				    &tmp) != 0)
-			return -1;
-	}
-	if(grown_form_candidate(gm, &gm->jepa, &grad, lr_val,
-				gm->cand[GEN_SPACE_JEPA], 1048576u) != 0)
-		return -1;
-
-	udec_arena_reset(&gm->scratch);
-	if(udec_matrix_init(&gm->scratch, &grad, UDEC16,
-			    GEN_GROWN_CONTEXT_DIM,
-			    GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &tmp, UDEC16,
-			     GEN_GROWN_CONTEXT_DIM,
-			     GEN_GROWN_LATENT_DIM) != UDEC_OK)
-		return -1;
-	if(grown_grad_outer(&grad, dy, GEN_GROWN_CONTEXT_DIM, hfin,
-			    GEN_GROWN_LATENT_DIM, &tmp) != 0)
-		return -1;
-	for(int t = 0; t < cycles; t++)
-	{
-		uint8_t *dctx_t = dctx_block + (size_t)t *
-						       GEN_GROWN_CONTEXT_DIM *
-						       GROWN_VB;
-		if(grown_grad_outer(&grad, dctx_t,
-				    GEN_GROWN_CONTEXT_DIM, ws.h_stash[t],
+		grown_vec_scale(c->dpred, c->gm->two_div_512,
+				GEN_GROWN_SKETCH_DIM, c->dpred);
+		if(grown_grad_outer(&grad, c->dpred,
+				    GEN_GROWN_SKETCH_DIM,
+				    c->ws.h_stash[t],
 				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
 			return -1;
 	}
-	if(grown_form_candidate(gm, &gm->jread, &grad, lr_val,
-				gm->cand[GEN_SPACE_JSPACE], 524288u) != 0)
-		return -1;
+	return grown_form_candidate(c->gm, &c->gm->jepa, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JEPA],
+				    1048576u);
+}
 
-	udec_arena_reset(&gm->scratch);
-	if(udec_matrix_init(&gm->scratch, &grad, UDEC16,
-			    GEN_GROWN_LATENT_DIM,
-			    GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &tmp, UDEC16,
-			     GEN_GROWN_LATENT_DIM,
-			     GEN_GROWN_CONTEXT_DIM) != UDEC_OK)
+/* J-Space read candidate: the output gradient's outer product
+ * with the final state, plus the per-cycle context gradients
+ * over the trace. First half of the J-Space candidate block. */
+static int grown_learn_jread(grown_learn_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_CONTEXT_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
 		return -1;
-	for(int t = 0; t < cycles; t++)
+	if(grown_grad_outer(&grad, c->dy, GEN_GROWN_CONTEXT_DIM,
+			    c->hfin, GEN_GROWN_LATENT_DIM, &tmp) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
 	{
-		uint8_t *du_t = du_block + (size_t)t *
-						   GEN_GROWN_LATENT_DIM *
-						   GROWN_VB;
-		if(grown_grad_outer(&grad, du_t, GEN_GROWN_LATENT_DIM,
-				    ws.ctx_stash[t],
+		uint8_t *dctx_t = c->dctx_block + (size_t)t *
+							  GEN_GROWN_CONTEXT_DIM *
+							  GROWN_VB;
+		if(grown_grad_outer(&grad, dctx_t,
+				    GEN_GROWN_CONTEXT_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
+			return -1;
+	}
+	return grown_form_candidate(c->gm, &c->gm->jread, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JSPACE],
+				    524288u);
+}
+
+/* J-Space write candidate: the per-cycle latent gradients over
+ * the context trace. Second half of the J-Space candidate
+ * block. */
+static int grown_learn_jwrite(grown_learn_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_LATENT_DIM,
+				 GEN_GROWN_CONTEXT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, du_t,
+				    GEN_GROWN_LATENT_DIM,
+				    c->ws.ctx_stash[t],
 				    GEN_GROWN_CONTEXT_DIM, &tmp) != 0)
 			return -1;
 	}
-	if(grown_form_candidate(gm, &gm->jwrite, &grad, lr_val,
-				gm->cand[GEN_SPACE_JSPACE] + 524288u,
-				524288u) != 0)
-		return -1;
+	return grown_form_candidate(c->gm, &c->gm->jwrite, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JSPACE] +
+					    524288u,
+				    524288u);
+}
 
-	udec_arena_reset(&gm->scratch);
-	if(udec_matrix_init(&gm->scratch, &grad, UDEC16,
-			    GEN_GROWN_LATENT_DIM,
-			    GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-	    udec_matrix_init(&gm->scratch, &tmp, UDEC16,
-			     GEN_GROWN_LATENT_DIM,
-			     GEN_GROWN_LATENT_DIM) != UDEC_OK)
+/* Latent candidate: the per-cycle latent gradients over the
+ * state trace. The scratch reset at the end is the original
+ * transaction's: the commit phase works from the candidate
+ * blocks and the grid, not the scratch. */
+static int grown_learn_latent(grown_learn_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_LATENT_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
 		return -1;
-	for(int t = 0; t < cycles; t++)
+	for(int t = 0; t < c->cycles; t++)
 	{
-		uint8_t *du_t = du_block + (size_t)t *
-						   GEN_GROWN_LATENT_DIM *
-						   GROWN_VB;
-		if(grown_grad_outer(&grad, du_t, GEN_GROWN_LATENT_DIM,
-				    ws.h_stash[t], GEN_GROWN_LATENT_DIM,
-				    &tmp) != 0)
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, du_t,
+				    GEN_GROWN_LATENT_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
 			return -1;
 	}
-	if(grown_form_candidate(gm, &gm->latent, &grad, lr_val,
-				gm->cand[GEN_SPACE_LATENT], 4194304u) != 0)
+	if(grown_form_candidate(c->gm, &c->gm->latent, &grad,
+				c->lr_val,
+				c->gm->cand[GEN_SPACE_LATENT],
+				4194304u) != 0)
 		return -1;
-	udec_arena_reset(&gm->scratch);
+	udec_arena_reset(&c->gm->scratch);
+	return 0;
+}
 
-	/* Commit: every candidate already formed, so the applies
-	 * below are the transaction's only grid writes. */
+/* Commit: every candidate already formed, so the applies
+ * below are the transaction's only grid writes. */
+static void grown_learn_commit(grown_learn_ctx *c, int rule,
+			       uint64_t seed,
+			       gen_grown_learn_result *res)
+{
+	gen_u16_diag dg;
 	if(res)
 	{
 		res->proposed_moved = 0;
 		res->clamp_events = 0;
 		res->sat_candidate = 0;
 	}
-	gen_gstate_apply_space(gm->gs, GEN_SPACE_JEPA,
-			       gm->cand[GEN_SPACE_JEPA], rule, seed, &dg);
-	if(res)
-	{
-		res->proposed_moved += dg.proposed_moved;
-		res->clamp_events += dg.clamp_events;
-		res->sat_candidate += dg.sat_candidate;
-	}
-	gen_gstate_apply_space(gm->gs, GEN_SPACE_JSPACE,
-			       gm->cand[GEN_SPACE_JSPACE], rule, seed,
+	gen_gstate_apply_space(c->gm->gs, GEN_SPACE_JEPA,
+			       c->gm->cand[GEN_SPACE_JEPA], rule, seed,
 			       &dg);
 	if(res)
 	{
@@ -748,40 +831,76 @@ int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
 		res->clamp_events += dg.clamp_events;
 		res->sat_candidate += dg.sat_candidate;
 	}
-	gen_gstate_apply_space(gm->gs, GEN_SPACE_LATENT,
-			       gm->cand[GEN_SPACE_LATENT], rule, seed,
-			       &dg);
+	gen_gstate_apply_space(c->gm->gs, GEN_SPACE_JSPACE,
+			       c->gm->cand[GEN_SPACE_JSPACE], rule,
+			       seed, &dg);
 	if(res)
 	{
 		res->proposed_moved += dg.proposed_moved;
 		res->clamp_events += dg.clamp_events;
 		res->sat_candidate += dg.sat_candidate;
 	}
-	if(grown_load_all(gm) != 0) return -1;
+	gen_gstate_apply_space(c->gm->gs, GEN_SPACE_LATENT,
+			       c->gm->cand[GEN_SPACE_LATENT], rule,
+			       seed, &dg);
+	if(res)
+	{
+		res->proposed_moved += dg.proposed_moved;
+		res->clamp_events += dg.clamp_events;
+		res->sat_candidate += dg.sat_candidate;
+	}
+}
 
-	/* Post loss and the JEPA grade mean, in library ops. */
-	{
-		uint8_t y2[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
-		uint8_t gacc[GROWN_VB];
-		uint8_t gmean[GROWN_VB];
-		uint8_t cinv[GROWN_VB];
-		if(gen_grown_forward(gm, h0, cycles, NULL, y2, NULL) != 0)
-			return -1;
-		if(res)
-			res->loss_post = grown_mse(y2, target,
-						   GEN_GROWN_CONTEXT_DIM,
-						   gm->inv256, dbuf, sbuf,
-						   loss_val);
-		memset(gacc, 0, sizeof gacc);
-		for(int t = 0; t < cycles; t++)
-			(void)udec_add(UDEC16, gacc, ws.grade_val[t],
-				       gacc);
-		if(udec_parse(UDEC16, INV_CYCLES[cycles], cinv) !=
-			   UDEC_OK ||
-		    udec_mul(UDEC16, gacc, cinv, gmean) != UDEC_OK)
-			return -1;
-		grade_sum_f = grown_value_to_float(gmean);
-		if(res) res->jepa_grade_mean = grade_sum_f;
-	}
+/* Finish: reload the library view from the committed grid,
+ * then the post loss and the JEPA grade mean, in library
+ * ops. */
+static int grown_learn_finish(grown_learn_ctx *c,
+			      gen_grown_learn_result *res)
+{
+	static const char *const INV_CYCLES[GEN_GROWN_CYCLES_MAX + 1] =
+		{ "", "1", "0.5", "0.333333333333", "0.25" };
+	uint8_t y2[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
+	uint8_t gacc[GROWN_VB];
+	uint8_t gmean[GROWN_VB];
+	uint8_t cinv[GROWN_VB];
+	if(grown_load_all(c->gm) != 0) return -1;
+	if(gen_grown_forward(c->gm, c->h0, c->cycles, NULL, y2,
+			     NULL) != 0)
+		return -1;
+	if(res)
+		res->loss_post = grown_mse(y2, c->target,
+					   GEN_GROWN_CONTEXT_DIM,
+					   c->gm->inv256, c->dbuf,
+					   c->sbuf, c->loss_val);
+	memset(gacc, 0, sizeof gacc);
+	for(int t = 0; t < c->cycles; t++)
+		(void)udec_add(UDEC16, gacc, c->ws.grade_val[t], gacc);
+	if(udec_parse(UDEC16, INV_CYCLES[c->cycles], cinv) !=
+		    UDEC_OK ||
+	    udec_mul(UDEC16, gacc, cinv, gmean) != UDEC_OK)
+		return -1;
+	if(res) res->jepa_grade_mean = grown_value_to_float(gmean);
 	return 0;
+}
+
+int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
+		    const uint8_t *target, int cycles,
+		    const char *lr_text, int rule, uint64_t seed,
+		    gen_grown_learn_result *res)
+{
+	grown_learn_ctx c;
+	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
+	GEN_ASSERT(lr_text != NULL);
+	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(grown_learn_begin(&c, gm, h0, target, cycles, lr_text) !=
+	   0)
+		return -1;
+	if(grown_learn_trunk(&c, res) != 0) return -1;
+	if(grown_learn_backward(&c) != 0) return -1;
+	if(grown_learn_jepa(&c) != 0) return -1;
+	if(grown_learn_jread(&c) != 0) return -1;
+	if(grown_learn_jwrite(&c) != 0) return -1;
+	if(grown_learn_latent(&c) != 0) return -1;
+	grown_learn_commit(&c, rule, seed, res);
+	return grown_learn_finish(&c, res);
 }
