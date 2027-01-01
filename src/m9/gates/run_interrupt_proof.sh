@@ -43,7 +43,7 @@ for o in build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces
 done
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown_interrupt.c -o "$WORK/test_grown_interrupt.o" ||
   { echo "INTERRUPT PROOF: FAIL (test build)"; exit 1; }
-gcc -o "$BIN" "$WORK/test_grown_interrupt.o" build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm ||
+gcc -o "$BIN" "$WORK/test_grown_interrupt.o" build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_th.o build/linux/mj_par.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm -lpthread ||
   { echo "INTERRUPT PROOF: FAIL (test link)"; exit 1; }
 echo "interrupt proof: test built"
 
