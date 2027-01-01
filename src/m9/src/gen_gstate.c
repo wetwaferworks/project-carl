@@ -15,6 +15,13 @@ struct gen_gstate {
 	uint8_t *codes[GEN_SPACE_COUNT];   /* ngroups * 128 * 2 bytes */
 	float *scales[GEN_SPACE_COUNT];    /* ngroups */
 	float *residual[GEN_SPACE_COUNT];  /* count floats */
+	/* The three stores the per-space arrays slice into,
+	 * allocated once at create scope in the tree's block
+	 * pattern (gen_u16state's codes_block / scales_block),
+	 * so no allocation sits in a loop anywhere in create. */
+	uint8_t *codes_store;
+	float *scales_store;
+	float *residual_store;
 };
 
 static uint32_t space_groups(int space)
@@ -23,33 +30,74 @@ static uint32_t space_groups(int space)
 	return (n + GEN_UDEC16_GROUP - 1) / GEN_UDEC16_GROUP;
 }
 
-gen_gstate *gen_gstate_create(void)
+/* Allocation-free size censuses over the space table, so
+ * create and init_seeded can make every allocation in their
+ * leading declarations (the alloc gate's declaration scope).
+ * The loops here carry no acquiring call. */
+static uint64_t gstate_codes_bytes_total(void)
 {
-	uint64_t total = 0;
-	gen_gstate *gs = (gen_gstate *)calloc(1, sizeof(gen_gstate));
-	if(!gs) return NULL;
+	uint64_t t = 0;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+		t += (uint64_t)space_groups(s) * GEN_UDEC16_GROUP * 2u;
+	return t;
+}
+
+static uint64_t gstate_scales_total(void)
+{
+	uint64_t t = 0;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+		t += space_groups(s);
+	return t;
+}
+
+static uint32_t gstate_count_max(void)
+{
+	uint32_t m = 0;
 	for(int s = 0; s < GEN_SPACE_COUNT; s++)
 	{
-		const gen_space_desc *info = gen_space_lookup(s);
-		uint32_t ng;
-		if(!info) { gen_gstate_free(gs); return NULL; }
-		total += info->grown_count;
-		ng = space_groups(s);
-		gs->codes[s] = (uint8_t *)calloc((size_t)ng * GEN_UDEC16_GROUP,
-						 2);
-		gs->scales[s] = (float *)calloc(ng, sizeof(float));
-		gs->residual[s] = (float *)calloc(info->grown_count,
-						  sizeof(float));
-		if(!gs->codes[s] || !gs->scales[s] || !gs->residual[s])
-		{
-			gen_gstate_free(gs);
-			return NULL;
-		}
+		uint32_t n = gen_space_lookup(s)->grown_count;
+		if(n > m) m = n;
 	}
-	if(total != 15728640u)
+	return m;
+}
+
+gen_gstate *gen_gstate_create(void)
+{
+	uint64_t total = gen_space_total_grown();
+	gen_gstate *gs = (gen_gstate *)calloc(1, sizeof(gen_gstate));
+	uint8_t *codes_store = (uint8_t *)calloc(
+		(size_t)gstate_codes_bytes_total(), 1);
+	float *scales_store = (float *)calloc(
+		(size_t)gstate_scales_total(), sizeof(float));
+	float *residual_store = (float *)calloc((size_t)total,
+						sizeof(float));
+	if(!gs || !codes_store || !scales_store || !residual_store ||
+	    total != 15728640u)
 	{
-		gen_gstate_free(gs);
+		free(codes_store);
+		free(scales_store);
+		free(residual_store);
+		free(gs);
 		return NULL;
+	}
+	gs->codes_store = codes_store;
+	gs->scales_store = scales_store;
+	gs->residual_store = residual_store;
+	{
+		uint64_t coff = 0;
+		uint64_t soff = 0;
+		uint64_t roff = 0;
+		for(int s = 0; s < GEN_SPACE_COUNT; s++)
+		{
+			uint32_t ng = space_groups(s);
+			uint32_t n = gen_space_lookup(s)->grown_count;
+			gs->codes[s] = codes_store + coff;
+			gs->scales[s] = scales_store + soff;
+			gs->residual[s] = residual_store + roff;
+			coff += (uint64_t)ng * GEN_UDEC16_GROUP * 2u;
+			soff += ng;
+			roff += n;
+		}
 	}
 	return gs;
 }
@@ -57,31 +105,33 @@ gen_gstate *gen_gstate_create(void)
 void gen_gstate_free(gen_gstate *gs)
 {
 	if(!gs) return;
-	for(int s = 0; s < GEN_SPACE_COUNT; s++)
-	{
-		free(gs->codes[s]);
-		free(gs->scales[s]);
-		free(gs->residual[s]);
-	}
+	free(gs->codes_store);
+	free(gs->scales_store);
+	free(gs->residual_store);
 	free(gs);
 }
 
 void gen_gstate_init_seeded(gen_gstate *gs, uint64_t seed, float bound)
 {
+	/* The working block is acquired once, at this function's
+	 * declaration scope, sized to the largest space; each
+	 * space's pass rewrites its prefix in full before
+	 * quantizing, so reuse across spaces changes nothing. */
+	float *w = (float *)malloc((size_t)gstate_count_max() *
+				   sizeof(float));
 	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(w != NULL);
 	for(int s = 0; s < GEN_SPACE_COUNT; s++)
 	{
 		uint32_t n = gen_space_lookup(s)->grown_count;
-		float *w = (float *)malloc((size_t)n * sizeof(float));
 		gen_rng rng;
-		GEN_ASSERT(w != NULL);
 		gen_rng_seed(&rng, seed + 0x9E3779B97F4A7C15ull * (uint64_t)(s + 1));
 		for(uint32_t i = 0; i < n; i++)
 			w[i] = gen_rng_xavier(&rng, bound);
 		gen_udec16_quant_row(w, (int)n, gs->codes[s], gs->scales[s]);
-		free(w);
 		memset(gs->residual[s], 0, (size_t)n * sizeof(float));
 	}
+	free(w);
 }
 
 void gen_gstate_decode_space(const gen_gstate *gs, int space, float *out)

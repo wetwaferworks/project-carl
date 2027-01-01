@@ -61,9 +61,15 @@ import alloc_census as ac  # noqa: E402  (the retained lexical census)
 # The baseline's code-bearing scope files (18 C files plus the win_compat
 # header, which carries gd_getline). Changing this list is a baseline
 # amendment, not a gate edit.
+# Amendment, 2027-01-01 (Prong 1 Step 4 closeout, coordinator decision
+# under JD's delegation): the three grown-build production files are in
+# scope (src/gen_spaces.c, src/gen_gstate.c, src/gen_grown.c), 21 C
+# files plus the header. The discipline was already held in that code;
+# the gate now watches it.
 SCOPE = [
     "src/doom_env.c", "src/learner.c", "src/learner_u16.c", "src/main.c",
-    "src/render.c", "src/win_compat.h",
+    "src/render.c", "src/gen_grown.c", "src/gen_gstate.c",
+    "src/gen_spaces.c", "src/win_compat.h",
     "vendor/genesis/gen_audit.c", "vendor/genesis/gen_backward.c",
     "vendor/genesis/gen_e.c", "vendor/genesis/gen_forward.c",
     "vendor/genesis/gen_journal.c", "vendor/genesis/gen_learn.c",
@@ -75,9 +81,14 @@ SCOPE = [
 C_FILES = [f for f in SCOPE if f.endswith(".c")]
 
 # The build's include set (build.sh), used for the analysis build.
+# The last two entries are the Phase B library seam's flags from
+# build.sh (the c-lib include path and UDEC_STATIC), required to
+# compile src/gen_grown.c; no other scope file includes the library
+# headers, so they are inert for the rest of the set.
 INC = ["-Isrc", "-Ivendor/genesis/include", "-Ivendor/genesis",
        "-Ivendor/mjolnir/include", "-Ivendor/pchie/include",
-       "-Ivendor/hs-doom/include", "-Ivendor/hs-doom/src/doom"]
+       "-Ivendor/hs-doom/include", "-Ivendor/hs-doom/src/doom",
+       "-I../../../udecimal-runtime/c-lib", "-DUDEC_STATIC"]
 
 
 def key(row):

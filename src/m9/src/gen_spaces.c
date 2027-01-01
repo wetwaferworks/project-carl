@@ -122,15 +122,21 @@ struct gen_wsl {
 gen_wsl *gen_wsl_create(void)
 {
 	gen_wsl *w = (gen_wsl *)calloc(1, sizeof(gen_wsl));
-	if(!w) return NULL;
-	w->state = gen_u16state_create();
-	w->scratch = gen_u16state_create();
-	w->residual = (float *)calloc(GEN_COUNT_TOTAL, sizeof(float));
-	if(!w->state || !w->scratch || !w->residual)
+	gen_u16state *state = gen_u16state_create();
+	gen_u16state *scratch = gen_u16state_create();
+	float *residual = (float *)calloc(GEN_COUNT_TOTAL,
+					  sizeof(float));
+	if(!w || !state || !scratch || !residual)
 	{
-		gen_wsl_free(w);
+		gen_u16state_free(state);
+		gen_u16state_free(scratch);
+		free(residual);
+		free(w);
 		return NULL;
 	}
+	w->state = state;
+	w->scratch = scratch;
+	w->residual = residual;
 	return w;
 }
 
