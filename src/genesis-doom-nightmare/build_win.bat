@@ -1,5 +1,5 @@
 @echo off
-rem Build hs_doom_genesis.exe, hs_doom_genesis_u16.exe, and tools on Windows with MinGW-w64 gcc.
+rem Build hs_doom_genesis.exe (UDEC16 default), hs_doom_genesis_fp32.exe (frozen FP32 arm), and tools on Windows with MinGW-w64 gcc.
 rem One command:  build_win.bat
 setlocal
 cd /d "%~dp0"
@@ -20,8 +20,12 @@ for %%f in (vendor\hs-doom\src\doom\*.c vendor\hs-doom\src\hs_doom.c) do (
 )
 set GENOBJS=build\win\gen_model.o build\win\gen_udec16.o build\win\gen_forward.o build\win\gen_backward.o build\win\gen_journal.o build\win\gen_learn.o build\win\mj_hash.o build\win\mj_common.o
 set COMMONOBJS=%GENOBJS% build\win\pet_emotion_probe.o build\win\render.o build\win\main.o build\win\doom_env.o build\win\hs_*.o
-%CC% -o hs_doom_genesis.exe %COMMONOBJS% build\win\learner.o -lm -lgdi32 -luser32 -static || goto fail
-%CC% -o hs_doom_genesis_u16.exe %COMMONOBJS% build\win\learner_u16.o build\win\gen_u16train.o -lm -lgdi32 -luser32 -static || goto fail
+rem UDEC16 adoption (JD's ruling, 2026-12-30; landed 2027-01-01): the default
+hs_doom_genesis.exe links the UDEC16 learner and writes GNCK2 checkpoints.
+rem The FP32 learner (src\learner.c) is the frozen comparison arm: unmodified,
+rem and built only as the explicitly selected hs_doom_genesis_fp32.exe.
+%CC% -o hs_doom_genesis.exe %COMMONOBJS% build\win\learner_u16.o build\win\gen_u16train.o -lm -lgdi32 -luser32 -static || goto fail
+%CC% -o hs_doom_genesis_fp32.exe %COMMONOBJS% build\win\learner.o -lm -lgdi32 -luser32 -static || goto fail
 %CC% -o build\win\gnck_convert.exe build\win\gnck_convert.o build\win\path_same.o %GENOBJS% -lm -static || goto fail
 %CC% -o build\win\gnck_eval.exe build\win\gnck_eval.o %GENOBJS% build\win\gen_tasks.o build\win\gen_e.o -lm -static || goto fail
 %CC% -o build\win\u16_check.exe build\win\u16_check.o %GENOBJS% build\win\gen_tasks.o build\win\gen_e.o build\win\gen_u16train.o -lm -static || goto fail
@@ -38,7 +42,7 @@ if errorlevel 1 (
 python -B gates\alloc_loop_gate.py || goto fail
 python -B gates\directive_census.py || goto fail
 python -B gates\starstar_gate.py || goto fail
-echo Built hs_doom_genesis.exe, hs_doom_genesis_u16.exe, and tools
+echo Built hs_doom_genesis.exe (UDEC16 default), hs_doom_genesis_fp32.exe (frozen FP32 arm), and tools
 echo Run: hs_doom_genesis.exe --wad DOOM.WAD --skill 1 --threads 10
 exit /b 0
 :fail
