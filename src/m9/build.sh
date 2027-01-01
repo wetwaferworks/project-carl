@@ -82,4 +82,11 @@ gcc -o build/linux/test_u16_learner build/linux/test_u16_learner.o $U16LR -lm -l
 gcc -std=gnu11 $CF $INC -c tests/test_cli_and_tools.c -o build/linux/test_cli_and_tools.o
 gcc -o build/linux/test_cli_and_tools build/linux/test_cli_and_tools.o $GENOBJS -lm
 echo "Built UDEC16 learner tests and CLI/tool tests"
+# Prong 1 (grown Carl, in m9): the six-space layout and Weight Storage
+# Layer (src/gen_spaces.c, Ruling G backend) and its regression-floor
+# test. The floor test reads the stored baselines from ../../weights.
+gcc -std=gnu11 $CF $INC -c src/gen_spaces.c -o build/linux/gen_spaces.o
+gcc -std=gnu11 $CF $INC -c tests/test_spaces.c -o build/linux/test_spaces.o
+gcc -o build/linux/test_spaces build/linux/test_spaces.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o -lm
+echo "Built build/linux/test_spaces (six-space floor test)"
 bash gates/run_gates.sh
