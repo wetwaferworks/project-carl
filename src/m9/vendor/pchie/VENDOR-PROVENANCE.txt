@@ -1,0 +1,6 @@
+Vendored copy of the Bolt PCHIE emotion-probe slice.
+Source repository: wetwaferworks/bolt-pch-ie
+Source commit: e878a11020ea5278e8d55d8ee5eb42b07aa75992 (origin/main)
+Files: include/pchie_c/{chain,common,pet_emotion_probe,pillars,sha256}.h and the probe
+source (upstream src/harness/pet_emotion_probe.c, vendored at src/pet_emotion_probe.c).
+Copied as plain files under coordinator authorization 2027-01-01; no upstream code executed.
