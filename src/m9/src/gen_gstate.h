@@ -69,6 +69,30 @@ uint64_t gen_gstate_residual_bytes(const gen_gstate *gs);
 int gen_gstate_save(const gen_gstate *gs, const char *path);
 int gen_gstate_load(gen_gstate *gs, const char *path);
 
+/* The learn transaction's commit step for one space, under
+ * Update Contract V2 (the gen_u16train contract generalized to
+ * the grown grid): the candidate working weights cand (floats,
+ * grown_count of them) are quantized onto this space's stored
+ * grid, anchored on the stored group scales (scales never move),
+ * under rule GEN_U16_RNE or GEN_U16_STOCH with the attested
+ * version-1 draw (element identity = the element's index in the
+ * canonical whole-model order: grown counts of the preceding
+ * spaces, then the index within this space). The space's
+ * residual ledger is updated in the same call: residual[k] is
+ * the ideal count on the stored grid minus the stored count,
+ * in count units. diag (the gen_u16_diag census) may be NULL. */
+void gen_gstate_apply_space(gen_gstate *gs, int space,
+			    const float *cand, int rule, uint64_t seed,
+			    gen_u16_diag *diag);
+
+/* Residual ledger census for one space: the largest absolute
+ * residual (count units), the number of nonzero residuals, and
+ * one residual read back by index. */
+float gen_gstate_residual_max_abs(const gen_gstate *gs, int space);
+uint64_t gen_gstate_residual_nonzero(const gen_gstate *gs, int space);
+float gen_gstate_residual_at(const gen_gstate *gs, int space,
+			     uint32_t idx);
+
 #ifdef __cplusplus
 }
 #endif

@@ -2,6 +2,7 @@
  * gen_gstate.h for the contract and its stated scope. */
 #include "gen_gstate.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -170,6 +171,128 @@ uint64_t gen_gstate_residual_bytes(const gen_gstate *gs)
 {
 	GEN_ASSERT(gs != NULL);
 	return (uint64_t)15728640u * sizeof(float);
+}
+
+/* ---- V2 apply (Update Contract V2 on the grown grid) ---- */
+
+/* The attested draw contract, version 1, mirrored scalar for
+ * scalar from gen_u16train.c (the same construction the Item 2
+ * battery implements): splitmix64 finalizer over
+ * seed + 0x9E3779B97F4A7C15 * (identity + 1). */
+static uint64_t gstate_draw64(uint64_t seed, uint64_t idx)
+{
+	uint64_t z = seed + 0x9E3779B97F4A7C15ull * (idx + 1);
+	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+	z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+	return z ^ (z >> 31);
+}
+
+static long gstate_stoch_round(float y, uint64_t seed, uint64_t identity)
+{
+	if(y == 0.f) return 0;
+	long double a = fabsl((long double)y);
+	long double fl = floorl(a);
+	double f = (double)(a - fl);
+	uint32_t w = (uint32_t)(gstate_draw64(seed, identity) >> 32);
+	long mag = (long)fl;
+	if((long double)w < (long double)f * 4294967296.0L) mag++;
+	return y < 0.f ? -mag : mag;
+}
+
+static int gstate_clamp_h(long h)
+{
+	if(h > GEN_UDEC16_HMAX) return GEN_UDEC16_HMAX;
+	if(h < -GEN_UDEC16_HMAX) return -GEN_UDEC16_HMAX;
+	return (int)h;
+}
+
+void gen_gstate_apply_space(gen_gstate *gs, int space,
+			    const float *cand, int rule, uint64_t seed,
+			    gen_u16_diag *diag)
+{
+	GEN_ASSERT(gs != NULL && cand != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	GEN_ASSERT(rule == GEN_U16_RNE || rule == GEN_U16_STOCH);
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	uint64_t identity0 = 0;
+	gen_u16_diag local_diag;
+	gen_u16_diag *dg = diag ? diag : &local_diag;
+	memset(dg, 0, sizeof(*dg));
+	for(int s = 0; s < space; s++)
+		identity0 += gen_space_lookup(s)->grown_count;
+	for(uint32_t g0 = 0; g0 < n; g0 += GEN_UDEC16_GROUP)
+	{
+		uint32_t g = g0 / GEN_UDEC16_GROUP;
+		uint32_t g1 = g0 + GEN_UDEC16_GROUP;
+		float sd = gs->scales[space][g];
+		if(g1 > n) g1 = n;
+		if(sd <= 0.f) dg->zero_scale_groups++;
+		for(uint32_t k = g0; k < g1; k++)
+		{
+			uint8_t *cp = gs->codes[space] + 2u * k;
+			int old = (int)(cp[0] | (cp[1] << 8)) -
+				  GEN_UDEC16_HMAX;
+			float y = 0.f;
+			long cnt = 0;
+			if(sd > 0.f)
+			{
+				y = (cand[k] / sd) * 100.f;
+				if(y > (float)GEN_UDEC16_HMAX ||
+				    y < -(float)GEN_UDEC16_HMAX)
+					dg->clamp_events++;
+				cnt = gstate_clamp_h(
+					rule == GEN_U16_STOCH
+						? gstate_stoch_round(
+							y, seed,
+							identity0 + k)
+						: (long)rintf(y));
+			}
+			if(cnt != old) dg->proposed_moved++;
+			if(cnt == GEN_UDEC16_HMAX ||
+			    cnt == -GEN_UDEC16_HMAX)
+				dg->sat_candidate++;
+			cp[0] = (uint8_t)((cnt + GEN_UDEC16_HMAX) & 0xff);
+			cp[1] = (uint8_t)(((cnt + GEN_UDEC16_HMAX) >> 8) &
+					  0xff);
+			gs->residual[space][k] = y - (float)cnt;
+		}
+	}
+}
+
+float gen_gstate_residual_max_abs(const gen_gstate *gs, int space)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	float mx = 0.f;
+	for(uint32_t i = 0; i < n; i++)
+	{
+		float a = gs->residual[space][i] < 0.f
+				? -gs->residual[space][i]
+				: gs->residual[space][i];
+		if(a > mx) mx = a;
+	}
+	return mx;
+}
+
+uint64_t gen_gstate_residual_nonzero(const gen_gstate *gs, int space)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	uint64_t cnt = 0;
+	for(uint32_t i = 0; i < n; i++)
+		if(gs->residual[space][i] != 0.f) cnt++;
+	return cnt;
+}
+
+float gen_gstate_residual_at(const gen_gstate *gs, int space,
+			     uint32_t idx)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	GEN_ASSERT(idx < gen_space_lookup(space)->grown_count);
+	return gs->residual[space][idx];
 }
 
 /* ---- GNCK3G save/load ---- */

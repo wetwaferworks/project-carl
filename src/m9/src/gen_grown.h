@@ -1,0 +1,180 @@
+/* gen_grown.h - the grown Carl compute model over the Latent
+ * Space and the JEPA Layer (Prong 1 design Steps 3.4 and 3.5),
+ * built 2027-01-01 on JD's word ("build the latent space and
+ * the JEPA... using our mathematics library throughout").
+ *
+ * THE GEOMETRY (a released decision, JD's review): the grown
+ * workspace is carried as a latent state vector h of dimension
+ * GEN_GROWN_LATENT_DIM (2048). The spaces are shaped against it
+ * so their counts are JD's exactly:
+ *   Latent Space  A_L : 2048 x 2048 = 4,194,304. The learned
+ *     dynamics of the latent state itself: the workspace's own
+ *     transform, the part of the cycle machinery that read and
+ *     merge do not cover (design Section 2).
+ *   J-Space read  theta_C : 256 x 2048 = 524,288. Reads a
+ *     context of dimension GEN_GROWN_CONTEXT_DIM (256) out of
+ *     the latent state, as theta_C reads contexts out of the
+ *     miniature's workspace.
+ *   J-Space write theta_W : 2048 x 256 = 524,288. Writes the
+ *     context back into the latent state, as theta_W merges
+ *     staged contributions into the next workspace state.
+ *     J-Space total: 1,048,576, read/write split kept as two
+ *     named sub-blocks inside the space, per the design.
+ *   JEPA Layer    J : 512 x 2048 = 1,048,576. Predicts the
+ *     pooled sketch of the next latent state from the current
+ *     one (below).
+ * One cycle: ctx = theta_C h; u = A_L h; h' = u + theta_W ctx.
+ * The cycle budget is bounded by GEN_GROWN_CYCLES_MAX; cycles
+ * are counted in completed round trips, never wall-clock ticks
+ * (design Section 4.2). The model's output is the final read,
+ * y = theta_C h_final (256 values).
+ *
+ * THE JEPA TARGET AND METRIC (a released decision, JD's
+ * review): the predicted next state is the pooled sketch of
+ * the realized next latent state: GEN_GROWN_SKETCH_DIM (512)
+ * values, each the mean of GEN_GROWN_POOL (4) consecutive
+ * latent coordinates of h'. The grade of a transition is the
+ * mean squared error between the JEPA prediction and the
+ * realized sketch, in UDecimal arithmetic. Per transition the
+ * cycle record carries the prediction digest, the realized
+ * sketch digest, and the grade; the record digest composes
+ * them in cycle order. Grading is a journal fact, not a state
+ * change: it edits no weights. JEPA's own learning happens
+ * only through the ordinary learn transaction below (design
+ * Section 4.3), whose JEPA gradient is formed from the
+ * prediction error with the realized sketch held constant
+ * (the prediction head is gradient-detached from the trunk).
+ *
+ * THE MATHEMATICS (JD's constraint): every arithmetic
+ * operation in this module's compute paths is performed by
+ * the UDecimal C library (udecimal-runtime/c-lib) through its
+ * public export surface and its runtime dispatch under AUTO:
+ * matrix products are udec_matrix_matvec / matmul, elementwise
+ * work is the udec_*_batch surface, scalars are udec_add /
+ * udec_mul / udec_parse, and the grid boundary conversions
+ * are the library's bit-exact binary-float converters at the
+ * working width (udec_from_binary_float_bits /
+ * udec_to_binary_float_bits at <1,6>; routing them through
+ * the <2,2> converters would round every weight to four
+ * decimal places, up to ten grid quanta, and is not done
+ * anywhere in this module). No FP32 arithmetic loop exists in this
+ * module: FP32 appears only as the grid's decode/apply form
+ * at the Weight Storage Layer boundary (gen_gstate decode and
+ * the V2 apply), which is the stored representation's own
+ * machinery under Ruling G, exactly as the miniature's WSL
+ * boundary works. The library has no transcendental
+ * counterpart (no exp / tanh / sigmoid), so the grown paths
+ * are linear: boundedness comes from the library's saturating
+ * base-100 arithmetic itself. That gap is named in the build
+ * report, not papered over.
+ *
+ * STORAGE: weights live in the caller's gen_gstate (the
+ * GNCK3G grid, Ruling G). This module decodes a space's grid
+ * block into a library matrix at create scope and, after a
+ * learn transaction commits through gen_gstate_apply_space,
+ * decodes it again, so the library view never drifts from the
+ * stored state. Residuals are the grid state's ledger,
+ * updated by the apply in the same call (design Section 4.4).
+ *
+ * ALLOCATION (JD's Allocation Discipline): all allocation
+ * happens in gen_grown_create (the three library arenas, the
+ * candidate float blocks) or at a function's declaration
+ * scope; nothing is allocated per value or in a loop's
+ * dynamic extent, directly or indirectly: every loop in this
+ * module calls only allocation-free library and grid entry
+ * points on storage acquired before the loop.
+ */
+#ifndef GEN_GROWN_H
+#define GEN_GROWN_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "gen_gstate.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define GEN_GROWN_LATENT_DIM 2048
+#define GEN_GROWN_CONTEXT_DIM 256
+#define GEN_GROWN_SKETCH_DIM 512
+#define GEN_GROWN_POOL 4
+#define GEN_GROWN_CYCLES_MAX 4
+
+typedef struct gen_grown gen_grown;
+
+/* Per-transition JEPA record and forward outcome. Grades are
+ * reported as floats converted by the library from the exact
+ * UDecimal grade values; the digests are over the library
+ * value bytes of the prediction and the realized sketch. */
+typedef struct gen_grown_forward_result {
+	int cycles;
+	float grade[GEN_GROWN_CYCLES_MAX];
+	char pred_digest[GEN_GROWN_CYCLES_MAX][65];
+	char realized_digest[GEN_GROWN_CYCLES_MAX][65];
+	char record_digest[65];
+} gen_grown_forward_result;
+
+/* Learn outcome: trunk loss before and after the transaction
+ * (library-converted floats of the exact UDecimal losses),
+ * the JEPA grade mean over the pre-update forward's
+ * transitions, and the V2 apply census summed over the four
+ * grown spaces this module trains. */
+typedef struct gen_grown_learn_result {
+	float loss_pre;
+	float loss_post;
+	float jepa_grade_mean;
+	uint64_t proposed_moved;
+	uint64_t clamp_events;
+	uint64_t sat_candidate;
+} gen_grown_learn_result;
+
+/* Create the grown compute model over the caller's grid state
+ * (borrowed, not owned: the caller keeps the gen_gstate and
+ * frees it after gen_grown_free). Runs library detection
+ * (udec_init) and allocates the arenas at this scope, then
+ * loads the Latent, JEPA, and J-Space matrices from the grid.
+ * The Hemisphere and Metacognate spaces are not loaded: their
+ * grown compute is outside this module (see the build
+ * report). Returns NULL on any failure. */
+gen_grown *gen_grown_create(gen_gstate *gs);
+void gen_grown_free(gen_grown *gm);
+
+/* The forward: cycles round trips of the latent cycle from
+ * h0 (GEN_GROWN_LATENT_DIM UDecimal<1,6> values, 8 bytes
+ * each, library byte layout), writing the final latent state
+ * to h_out and the output read to y_out (GEN_GROWN_CONTEXT_DIM
+ * values); either output may be NULL. res (may be NULL)
+ * receives the JEPA record. Returns 0 on success. */
+int gen_grown_forward(gen_grown *gm, const uint8_t *h0, int cycles,
+		      uint8_t *h_out, uint8_t *y_out,
+		      gen_grown_forward_result *res);
+
+/* One learn transaction: forward with the trace kept, the
+ * analytic gradient of the trunk MSE loss (against target,
+ * GEN_GROWN_CONTEXT_DIM values) plus the JEPA prediction
+ * gradient, an SGD candidate per space formed entirely in
+ * library arithmetic (candidate = W - lr * grad, lr parsed
+ * from lr_text by the library), commit of every space through
+ * the grid's V2 apply (rule and seed as in
+ * gen_gstate_apply_space), and a reload of the library
+ * matrices from the committed grid. res receives the
+ * pre/post losses and the apply census. Returns 0 on
+ * success; on failure the grid state is untouched (all
+ * candidates are formed before any apply runs). */
+int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
+		    const uint8_t *target, int cycles,
+		    const char *lr_text, int rule, uint64_t seed,
+		    gen_grown_learn_result *res);
+
+/* Arena census for the budget record: capacity and used bytes
+ * of the weights arena and of the scratch arena. */
+uint64_t gen_grown_weights_arena_cap(const gen_grown *gm);
+uint64_t gen_grown_weights_arena_used(const gen_grown *gm);
+uint64_t gen_grown_scratch_arena_cap(const gen_grown *gm);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

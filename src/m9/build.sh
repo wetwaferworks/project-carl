@@ -64,6 +64,22 @@ if [ "${1:-}" = "win" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
   $W -o build/win/hs_doom_genesis.exe $WU16OBJS -lm -lgdi32 -luser32 -static
   $W -o build/win/hs_doom_genesis_fp32.exe $WFP32OBJS -lm -lgdi32 -luser32 -static
   echo "Built build/win/hs_doom_genesis.exe (UDEC16 default) and build/win/hs_doom_genesis_fp32.exe (frozen FP32 arm)"
+  # Latent + JEPA cross build: the c-lib objects, the grown
+  # modules, and their proof test, under the same UDEC_STATIC
+  # seam as the Linux build. The frozen _fp32 exe above links
+  # none of these objects.
+  CLIB="../../../udecimal-runtime/c-lib"
+  WUDECOBJS=""
+  for f in udec udec_detect udec_exact udec_batch udec_matrix udec_conv udec_hub udec_simd; do
+    o=build/win/$f.o; $W -std=c11 -O2 -DUDEC_STATIC -I$CLIB -c $CLIB/$f.c -o $o; WUDECOBJS="$WUDECOBJS $o"
+  done
+  for f in src/gen_spaces.c src/gen_gstate.c; do
+    o=build/win/$(basename $f .c).o; $W -std=gnu11 -include src/win_compat.h $CF $INC -c $f -o $o
+  done
+  $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_grown.c -o build/win/gen_grown.o
+  $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/win/test_grown.o
+  $W -o build/win/test_grown.exe build/win/test_grown.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o $WUDECOBJS -lm -static
+  echo "Built build/win/test_grown.exe (Latent + JEPA cross build)"
 fi
 # Power of Ten gates (Rule 10): the no-allocation-in-loops census, the
 # Rule 8 directive census, and the gcc -fanalyzer disposition gate run on
@@ -93,4 +109,21 @@ gcc -std=gnu11 $CF $INC -c src/gen_gstate.c -o build/linux/gen_gstate.o
 gcc -std=gnu11 $CF $INC -c tests/test_gstate.c -o build/linux/test_gstate.o
 gcc -o build/linux/test_gstate build/linux/test_gstate.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o -lm
 echo "Built build/linux/test_gstate (grown stored-state proofs)"
+# Prong 1, Latent + JEPA (2027-01-01, JD's word): the UDecimal C
+# library (udecimal-runtime/c-lib) compiled into the m9 build as
+# objects, per the conversion report's Phase B seam design: the
+# grown compute model (src/gen_grown.c) routes every arithmetic
+# operation through the library's public surface under AUTO.
+# UDEC_STATIC: the library is consumed statically, so its export
+# decoration is empty on every platform. The frozen FP32 arm
+# never links any of these objects.
+CLIB="../../../udecimal-runtime/c-lib"
+UDECOBJS=""
+for f in udec udec_detect udec_exact udec_batch udec_matrix udec_conv udec_hub udec_simd; do
+  o=build/linux/$f.o; gcc -std=c11 -O2 -Wall -Wextra -Wpedantic -DUDEC_STATIC -I$CLIB -c $CLIB/$f.c -o $o; UDECOBJS="$UDECOBJS $o"
+done
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_grown.c -o build/linux/gen_grown.o
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/linux/test_grown.o
+gcc -o build/linux/test_grown build/linux/test_grown.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
+echo "Built build/linux/test_grown (Latent + JEPA on the UDecimal library)"
 bash gates/run_gates.sh
