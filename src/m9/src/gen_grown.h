@@ -76,6 +76,49 @@
  * stored state. Residuals are the grid state's ledger,
  * updated by the apply in the same call (design Section 4.4).
  *
+ * THE HEMISPHERE EXTENSION (Prong 1 design Step 3.2, built
+ * after the Step 4 closeout): gen_grown_extend_hemispheres
+ * loads the two hemisphere spaces into their own arena, and
+ * gen_grown_forward_full / gen_grown_learn_full run the
+ * hemisphere-inclusive grown model. The original forward and
+ * learn above are untouched: their code paths, digests, and
+ * proofs stand exactly as the Latent + JEPA build and the
+ * Step 4 closeout recorded them.
+ *
+ * Hemisphere geometry (a released decision, JD's review):
+ * theta_L and theta_R are each a dense 256 x 2048 transform
+ * (524,288 weights exactly, JD's count). Grounds: every
+ * trained space in the grown model is a flat block at the
+ * shared pitch 2048, and 524,288 is 256 rows at that pitch;
+ * the staged width 256 is the miniature's workspace depth
+ * GEN_D and the grown context width, the width the J-Space
+ * read produces and the J-Space write consumes, so a staged
+ * hemisphere output seats into the existing merge with no
+ * new machinery; and the only thing that ever leaves a
+ * miniature hemisphere is a pooled summary at its writers
+ * (its token sequence and block chain are internal), so the
+ * grown form keeps that interface (latent state in, staged
+ * summary out) in dense form, the same move the Latent Space
+ * made. The miniature's block chain at grown width does not
+ * factor the count (8 blocks at width 256 with biases is
+ * 1,052,672, twice the space), which is why the dense form
+ * is the honest one.
+ *
+ * Hemisphere seating (design Section 4.1, in its order): per
+ * cycle, each hemisphere stages its output from the current
+ * latent state, staged_s = theta_s h; the merged context is
+ * m = ctx + staged_L + staged_R, with ctx = theta_C h the
+ * J-Space read; the J-Space write side merges both staged
+ * outputs into the next latent state, h' = A_L h +
+ * theta_W m; the read side reads the next cycle's context
+ * from the new state; JEPA predicts and grades exactly as
+ * in the original forward, detached from the trunk. The
+ * trunk gradient reaches the hemispheres through the write
+ * matrix and the merged context (the analytic gradient of
+ * the linear chain, as in the original learn). The grown
+ * paths stay linear: the library has no transcendental
+ * family, and no local substitute is hand-rolled.
+ *
  * ALLOCATION (JD's Allocation Discipline): all allocation
  * happens in gen_grown_create (the three library arenas, the
  * candidate float blocks) or at a function's declaration
@@ -135,11 +178,19 @@ typedef struct gen_grown_learn_result {
  * frees it after gen_grown_free). Runs library detection
  * (udec_init) and allocates the arenas at this scope, then
  * loads the Latent, JEPA, and J-Space matrices from the grid.
- * The Hemisphere and Metacognate spaces are not loaded: their
- * grown compute is outside this module (see the build
- * report). Returns NULL on any failure. */
+ * The Metacognate space is not loaded: its grown compute
+ * waits on a library transcendental family (see the build
+ * report). The hemispheres load through the extension below.
+ * Returns NULL on any failure. */
 gen_grown *gen_grown_create(gen_gstate *gs);
 void gen_grown_free(gen_grown *gm);
+
+/* Extend a created model with the two hemisphere spaces:
+ * allocates the hemisphere arena and the two candidate blocks
+ * at this scope and loads theta_L / theta_R from the grid.
+ * Extends once: a second call on the same model fails.
+ * Returns 0 on success. */
+int gen_grown_extend_hemispheres(gen_grown *gm);
 
 /* The forward: cycles round trips of the latent cycle from
  * h0 (GEN_GROWN_LATENT_DIM UDecimal<1,6> values, 8 bytes
@@ -168,11 +219,39 @@ int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
 		    const char *lr_text, int rule, uint64_t seed,
 		    gen_grown_learn_result *res);
 
+/* The hemisphere-inclusive forward: the original cycle with
+ * the hemisphere staging of the header's seating section.
+ * Requires gen_grown_extend_hemispheres. Same input, output,
+ * and JEPA record contract as gen_grown_forward. Returns 0
+ * on success. */
+int gen_grown_forward_full(gen_grown *gm, const uint8_t *h0,
+			   int cycles, uint8_t *h_out,
+			   uint8_t *y_out,
+			   gen_grown_forward_result *res);
+
+/* One hemisphere-inclusive learn transaction: the original
+ * transaction's discipline (all candidates formed in library
+ * arithmetic before any apply runs; on failure before the
+ * commit phase the grid state is untouched), over the five
+ * trained spaces (Left, Right, JEPA, J-Space, Latent),
+ * committed in canonical space order through the grid's V2
+ * apply. The Metacognate space is not trained (its grown
+ * compute is not built). res receives the pre/post losses,
+ * the JEPA grade mean, and the apply census summed over the
+ * five spaces. Requires gen_grown_extend_hemispheres. */
+int gen_grown_learn_full(gen_grown *gm, const uint8_t *h0,
+			 const uint8_t *target, int cycles,
+			 const char *lr_text, int rule,
+			 uint64_t seed, gen_grown_learn_result *res);
+
 /* Arena census for the budget record: capacity and used bytes
  * of the weights arena and of the scratch arena. */
 uint64_t gen_grown_weights_arena_cap(const gen_grown *gm);
 uint64_t gen_grown_weights_arena_used(const gen_grown *gm);
 uint64_t gen_grown_scratch_arena_cap(const gen_grown *gm);
+/* Capacity of the hemisphere extension arena (0 before the
+ * extension runs). */
+uint64_t gen_grown_hemi_arena_cap(const gen_grown *gm);
 
 #ifdef __cplusplus
 }

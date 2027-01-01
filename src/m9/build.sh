@@ -80,6 +80,9 @@ if [ "${1:-}" = "win" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
   $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/win/test_grown.o
   $W -o build/win/test_grown.exe build/win/test_grown.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o $WUDECOBJS -lm -static
   echo "Built build/win/test_grown.exe (Latent + JEPA cross build)"
+  $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_hemi.c -o build/win/test_hemi.o
+  $W -o build/win/test_hemi.exe build/win/test_hemi.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o $WUDECOBJS -lm -static
+  echo "Built build/win/test_hemi.exe (hemisphere extension cross build)"
 fi
 # Power of Ten gates (Rule 10): the no-allocation-in-loops census, the
 # Rule 8 directive census, and the gcc -fanalyzer disposition gate run on
@@ -126,4 +129,10 @@ gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_grown.c -o build/linux/
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/linux/test_grown.o
 gcc -o build/linux/test_grown build/linux/test_grown.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
 echo "Built build/linux/test_grown (Latent + JEPA on the UDecimal library)"
+# Prong 1, hemisphere extension (design Step 3.2): the proof test for
+# the hemisphere-inclusive grown model, against the same gen_grown
+# objects. The original test_grown proofs are untouched by it.
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_hemi.c -o build/linux/test_hemi.o
+gcc -o build/linux/test_hemi build/linux/test_hemi.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
+echo "Built build/linux/test_hemi (hemisphere extension proofs)"
 bash gates/run_gates.sh

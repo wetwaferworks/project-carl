@@ -1,7 +1,13 @@
 /* gen_grown.c - the grown Carl compute model over the Latent
- * Space and the JEPA Layer. See gen_grown.h for the contract:
- * the geometry, the JEPA target and metric, the library-
- * throughout rule, and the allocation discipline.
+ * Space and the JEPA Layer, plus the hemisphere extension
+ * (the two hemisphere spaces, loaded and run through the
+ * _full entry points at the end of this file). See
+ * gen_grown.h for the contract: the geometry, the JEPA
+ * target and metric, the hemisphere geometry and seating,
+ * the library-throughout rule, and the allocation
+ * discipline. The original forward and learn are unchanged
+ * by the extension: the extension is additive, in its own
+ * arena, behind its own entry points.
  *
  * Power of Ten standing (house adoption): no recursion (Rule
  * 1); every loop bounded by a constant or a create-time proven
@@ -41,6 +47,14 @@
 #define GROWN_SCRATCH_CAP 140000000u
 #define GROWN_ACT_CAP 1048576u
 
+/* Hemisphere extension arena: the two hemisphere matrices,
+ * 524,288 values each, plus the same bookkeeping slack the
+ * weights arena carries. The hemispheres live in their own
+ * arena so the weights arena's census (the four Latent /
+ * JEPA / J-Space matrices) stays exactly what the earlier
+ * proofs recorded; the extension is additive. */
+#define GROWN_HEMI_CAP 8396800u
+
 /* The trained spaces' flat row pitch: every trained space's
  * count is a multiple of the latent dimension, so a space is
  * a (count / 2048) x 2048 flat block in the grid's order. */
@@ -53,6 +67,9 @@ struct gen_grown {
 	udec_matrix jepa;   /* 512 x 2048 */
 	udec_matrix jread;  /* 256 x 2048 (theta_C) */
 	udec_matrix jwrite; /* 2048 x 256 (theta_W) */
+	udec_arena hemi;    /* extension arena; zeroed until extended */
+	udec_matrix hemi_l; /* 256 x 2048 (theta_L) */
+	udec_matrix hemi_r; /* 256 x 2048 (theta_R) */
 	float *cand[GEN_SPACE_COUNT]; /* candidate blocks, create scope */
 	uint8_t inv4[GROWN_VB];
 	uint8_t inv256[GROWN_VB];
@@ -211,6 +228,54 @@ static int grown_load_all(gen_grown *gm)
 	return 0;
 }
 
+/* Load the two hemisphere matrices from the grid into the
+ * extension arena, through the same flat-load boundary as
+ * grown_load_all. */
+static int grown_load_hemispheres(gen_grown *gm)
+{
+	udec_matrix flat;
+	if(grown_load_flat(gm, GEN_SPACE_LEFT, &flat) != 0) return -1;
+	memcpy(gm->hemi_l.data, flat.data, (size_t)524288u * GROWN_VB);
+	if(grown_load_flat(gm, GEN_SPACE_RIGHT, &flat) != 0) return -1;
+	memcpy(gm->hemi_r.data, flat.data, (size_t)524288u * GROWN_VB);
+	udec_arena_reset(&gm->scratch);
+	return 0;
+}
+
+int gen_grown_extend_hemispheres(gen_grown *gm)
+{
+	float *cand_left = (float *)malloc((size_t)524288u *
+					   sizeof(float));
+	float *cand_right = (float *)malloc((size_t)524288u *
+					    sizeof(float));
+	GEN_ASSERT(gm != NULL);
+	if(gm->hemi.cap != 0 || !cand_left || !cand_right)
+	{
+		free(cand_left);
+		free(cand_right);
+		return -1;
+	}
+	gm->cand[GEN_SPACE_LEFT] = cand_left;
+	gm->cand[GEN_SPACE_RIGHT] = cand_right;
+	if(udec_arena_init(&gm->hemi, GROWN_HEMI_CAP) != UDEC_OK ||
+	    udec_matrix_init(&gm->hemi, &gm->hemi_l, UDEC16,
+			     GEN_GROWN_CONTEXT_DIM,
+			     GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+	    udec_matrix_init(&gm->hemi, &gm->hemi_r, UDEC16,
+			     GEN_GROWN_CONTEXT_DIM,
+			     GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+	    grown_load_hemispheres(gm) != 0)
+	{
+		udec_arena_destroy(&gm->hemi);
+		free(gm->cand[GEN_SPACE_LEFT]);
+		free(gm->cand[GEN_SPACE_RIGHT]);
+		gm->cand[GEN_SPACE_LEFT] = NULL;
+		gm->cand[GEN_SPACE_RIGHT] = NULL;
+		return -1;
+	}
+	return 0;
+}
+
 gen_grown *gen_grown_create(gen_gstate *gs)
 {
 	gen_grown *gm = (gen_grown *)calloc(1, sizeof(gen_grown));
@@ -266,6 +331,7 @@ void gen_grown_free(gen_grown *gm)
 {
 	if(!gm) return;
 	udec_arena_destroy(&gm->weights);
+	udec_arena_destroy(&gm->hemi);
 	udec_arena_destroy(&gm->act);
 	udec_arena_destroy(&gm->scratch);
 	for(int s = 0; s < GEN_SPACE_COUNT; s++) free(gm->cand[s]);
@@ -288,6 +354,12 @@ uint64_t gen_grown_scratch_arena_cap(const gen_grown *gm)
 {
 	GEN_ASSERT(gm != NULL);
 	return (uint64_t)gm->scratch.cap;
+}
+
+uint64_t gen_grown_hemi_arena_cap(const gen_grown *gm)
+{
+	GEN_ASSERT(gm != NULL);
+	return (uint64_t)gm->hemi.cap;
 }
 
 /* ---- the forward ---- */
@@ -903,4 +975,619 @@ int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
 	if(grown_learn_latent(&c) != 0) return -1;
 	grown_learn_commit(&c, rule, seed, res);
 	return grown_learn_finish(&c, res);
+}
+
+/* ---- the hemisphere-inclusive forward ---- */
+
+/* The full cycle workspace: the original workspace's vectors
+ * plus the hemisphere staging (sl, sr), the merged context
+ * (mtmp, mrg), and the merged-context stash the backward
+ * consumes. Every vector lives in the act arena, acquired by
+ * the caller at its declaration scope before any cycle runs;
+ * the trace stash is one block, sliced by pointer arithmetic
+ * (no allocation in any loop in this module). */
+typedef struct grown_ws_full {
+	uint8_t *hcur;
+	uint8_t *hnext;
+	uint8_t *ctx;
+	uint8_t *sl;
+	uint8_t *sr;
+	uint8_t *mtmp;
+	uint8_t *mrg;
+	uint8_t *u;
+	uint8_t *wv;
+	uint8_t *pred;
+	uint8_t *realized;
+	uint8_t *diff;
+	uint8_t *sq;
+	uint8_t *h_stash[GEN_GROWN_CYCLES_MAX];
+	uint8_t *m_stash[GEN_GROWN_CYCLES_MAX];
+	uint8_t *pred_stash[GEN_GROWN_CYCLES_MAX];
+	uint8_t *real_stash[GEN_GROWN_CYCLES_MAX];
+	uint8_t grade_val[GEN_GROWN_CYCLES_MAX][GROWN_VB];
+} grown_ws_full;
+
+static int grown_ws_full_init(gen_grown *gm, grown_ws_full *ws,
+			      int keep_trace)
+{
+	uint8_t *stash = NULL;
+	udec_arena_reset(&gm->act);
+	ws->hcur = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	ws->hnext = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	ws->ctx = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	ws->sl = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	ws->sr = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	ws->mtmp = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	ws->mrg = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	ws->u = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	ws->wv = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	ws->pred = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	ws->realized = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	ws->diff = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	ws->sq = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	if(keep_trace)
+		stash = grown_vec(&gm->act,
+				  GEN_GROWN_CYCLES_MAX *
+					  (GEN_GROWN_LATENT_DIM +
+					   GEN_GROWN_CONTEXT_DIM +
+					   2 * GEN_GROWN_SKETCH_DIM));
+	for(int t = 0; t < GEN_GROWN_CYCLES_MAX; t++)
+	{
+		ws->h_stash[t] = NULL;
+		ws->m_stash[t] = NULL;
+		ws->pred_stash[t] = NULL;
+		ws->real_stash[t] = NULL;
+		if(stash)
+		{
+			uint8_t *p = stash +
+				(size_t)t * (GEN_GROWN_LATENT_DIM +
+					     GEN_GROWN_CONTEXT_DIM +
+					     2 * GEN_GROWN_SKETCH_DIM) *
+					GROWN_VB;
+			ws->h_stash[t] = p;
+			ws->m_stash[t] =
+				p + (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB;
+			ws->pred_stash[t] =
+				ws->m_stash[t] +
+				(size_t)GEN_GROWN_CONTEXT_DIM * GROWN_VB;
+			ws->real_stash[t] =
+				ws->pred_stash[t] +
+				(size_t)GEN_GROWN_SKETCH_DIM * GROWN_VB;
+		}
+	}
+	if(keep_trace && !stash) return -1;
+	return (ws->hcur && ws->hnext && ws->ctx && ws->sl && ws->sr &&
+		ws->mtmp && ws->mrg && ws->u && ws->wv && ws->pred &&
+		ws->realized && ws->diff && ws->sq) ? 0 : -1;
+}
+
+/* Run the hemisphere-inclusive cycles (gen_grown.h, the
+ * seating section): read, both hemisphere stagings, the
+ * merged context, the write, then the JEPA prediction,
+ * pooling, grading, and record, which are the original
+ * forward's, unchanged. */
+static int grown_run_full(gen_grown *gm, const uint8_t *h0,
+			  int cycles, grown_ws_full *ws,
+			  uint8_t *h_final,
+			  gen_grown_forward_result *res)
+{
+	mj_sha256_ctx rc;
+	uint8_t rdig[MJ_SHA256_LEN];
+	GEN_ASSERT(gm != NULL && h0 != NULL && ws != NULL);
+	GEN_ASSERT(cycles >= 1 && cycles <= GEN_GROWN_CYCLES_MAX);
+	memcpy(ws->hcur, h0, (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+	mj_sha256_init(&rc);
+	for(int t = 0; t < cycles; t++)
+	{
+		uint8_t grade_val[GROWN_VB];
+		float grade;
+		if(ws->h_stash[t])
+			memcpy(ws->h_stash[t], ws->hcur,
+			       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+		if(udec_matrix_matvec(&gm->jread, ws->hcur, ws->ctx) !=
+			   UDEC_OK ||
+		    udec_matrix_matvec(&gm->hemi_l, ws->hcur, ws->sl) !=
+			   UDEC_OK ||
+		    udec_matrix_matvec(&gm->hemi_r, ws->hcur, ws->sr) !=
+			   UDEC_OK ||
+		    udec_add_batch(UDEC16, ws->ctx, ws->sl, ws->mtmp,
+				   GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
+		    udec_add_batch(UDEC16, ws->mtmp, ws->sr, ws->mrg,
+				   GEN_GROWN_CONTEXT_DIM) != UDEC_OK)
+			return -1;
+		if(ws->m_stash[t])
+			memcpy(ws->m_stash[t], ws->mrg,
+			       (size_t)GEN_GROWN_CONTEXT_DIM * GROWN_VB);
+		if(udec_matrix_matvec(&gm->latent, ws->hcur, ws->u) !=
+			   UDEC_OK ||
+		    udec_matrix_matvec(&gm->jwrite, ws->mrg, ws->wv) !=
+			   UDEC_OK ||
+		    udec_add_batch(UDEC16, ws->u, ws->wv, ws->hnext,
+				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
+			return -1;
+		if(udec_matrix_matvec(&gm->jepa, ws->hcur, ws->pred) !=
+		   UDEC_OK)
+			return -1;
+		grown_pool(gm, ws->hnext, ws->realized);
+		grade = grown_mse(ws->pred, ws->realized,
+				  GEN_GROWN_SKETCH_DIM, gm->inv512,
+				  ws->diff, ws->sq, grade_val);
+		memcpy(ws->grade_val[t], grade_val, GROWN_VB);
+		if(ws->pred_stash[t])
+		{
+			memcpy(ws->pred_stash[t], ws->pred,
+			       (size_t)GEN_GROWN_SKETCH_DIM * GROWN_VB);
+			memcpy(ws->real_stash[t], ws->realized,
+			       (size_t)GEN_GROWN_SKETCH_DIM * GROWN_VB);
+		}
+		if(res)
+		{
+			res->grade[t] = grade;
+			mj_sha256_hex(ws->pred,
+				      (size_t)GEN_GROWN_SKETCH_DIM *
+					      GROWN_VB,
+				      res->pred_digest[t]);
+			mj_sha256_hex(ws->realized,
+				      (size_t)GEN_GROWN_SKETCH_DIM *
+					      GROWN_VB,
+				      res->realized_digest[t]);
+			mj_sha256_update(&rc, res->pred_digest[t], 64);
+			mj_sha256_update(&rc, res->realized_digest[t], 64);
+		}
+		mj_sha256_update(&rc, grade_val, GROWN_VB);
+		{
+			uint8_t *tmp = ws->hcur;
+			ws->hcur = ws->hnext;
+			ws->hnext = tmp;
+		}
+	}
+	if(h_final)
+		memcpy(h_final, ws->hcur,
+		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+	if(res)
+	{
+		res->cycles = cycles;
+		mj_sha256_final(&rc, rdig);
+		grown_hex(rdig, res->record_digest);
+	}
+	return 0;
+}
+
+int gen_grown_forward_full(gen_grown *gm, const uint8_t *h0,
+			   int cycles, uint8_t *h_out,
+			   uint8_t *y_out,
+			   gen_grown_forward_result *res)
+{
+	grown_ws_full ws;
+	GEN_ASSERT(gm != NULL && h0 != NULL);
+	if(gm->hemi.cap == 0) return -1;
+	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(grown_ws_full_init(gm, &ws, 0) != 0) return -1;
+	if(grown_run_full(gm, h0, cycles, &ws, h_out, res) != 0)
+		return -1;
+	if(y_out)
+	{
+		uint8_t *hf = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+		if(!hf) return -1;
+		memcpy(hf, ws.hcur,
+		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+		if(udec_matrix_matvec(&gm->jread, hf, y_out) != UDEC_OK)
+			return -1;
+	}
+	return 0;
+}
+
+/* ---- the hemisphere-inclusive learn transaction ----
+ *
+ * The original transaction's stages and discipline, over the
+ * five trained spaces. The backward adds the merged-context
+ * path: dm_t = theta_W^T du_t feeds the read and both
+ * hemisphere candidate stages, and the state gradient picks
+ * up all three context-path transposes (read, left, right)
+ * beside the latent transpose. */
+
+/* The transaction's shared state, as in grown_learn_ctx:
+ * every pointer borrows the act arena or the caller's
+ * storage; the struct lives on gen_grown_learn_full's stack. */
+typedef struct grown_learn_full_ctx {
+	gen_grown *gm;
+	grown_ws_full ws;
+	const uint8_t *h0;
+	const uint8_t *target;
+	int cycles;
+	gen_grown_forward_result fres;
+	uint8_t lr_val[GROWN_VB];
+	uint8_t loss_val[GROWN_VB];
+	uint8_t ybuf[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
+	uint8_t dbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
+	uint8_t sbuf[GEN_GROWN_SKETCH_DIM * GROWN_VB];
+	uint8_t *dy;
+	uint8_t *dh;
+	uint8_t *dhl;
+	uint8_t *dhc;
+	uint8_t *dtmp;
+	uint8_t *dm;
+	uint8_t *dpred;
+	uint8_t *hfin;
+	uint8_t *du_block;
+	uint8_t *dm_block;
+	udec_matrix latent_t;
+	udec_matrix jread_t;
+	udec_matrix jwrite_t;
+	udec_matrix hemi_l_t;
+	udec_matrix hemi_r_t;
+} grown_learn_full_ctx;
+
+/* Begin: the extension check, the rate parse, the workspace
+ * and backward vectors, and the forward into the trace. */
+static int grown_learn_full_begin(grown_learn_full_ctx *c,
+				  gen_grown *gm, const uint8_t *h0,
+				  const uint8_t *target, int cycles,
+				  const char *lr_text)
+{
+	c->gm = gm;
+	c->h0 = h0;
+	c->target = target;
+	c->cycles = cycles;
+	if(gm->hemi.cap == 0) return -1;
+	if(udec_parse(UDEC16, lr_text, c->lr_val) != UDEC_OK)
+		return -1;
+	if(grown_ws_full_init(gm, &c->ws, 1) != 0) return -1;
+	c->dy = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	c->dh = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dhl = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dhc = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dtmp = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->dm = grown_vec(&gm->act, GEN_GROWN_CONTEXT_DIM);
+	c->dpred = grown_vec(&gm->act, GEN_GROWN_SKETCH_DIM);
+	c->hfin = grown_vec(&gm->act, GEN_GROWN_LATENT_DIM);
+	c->du_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
+					       GEN_GROWN_LATENT_DIM);
+	c->dm_block = grown_vec(&gm->act, GEN_GROWN_CYCLES_MAX *
+						 GEN_GROWN_CONTEXT_DIM);
+	if(!c->dy || !c->dh || !c->dhl || !c->dhc || !c->dtmp ||
+	    !c->dm || !c->dpred || !c->hfin || !c->du_block ||
+	    !c->dm_block)
+		return -1;
+	return grown_run_full(gm, h0, cycles, &c->ws, c->hfin,
+			      &c->fres);
+}
+
+/* Trunk: the output loss and its gradient, in library ops. */
+static int grown_learn_full_trunk(grown_learn_full_ctx *c,
+				  gen_grown_learn_result *res)
+{
+	if(udec_matrix_matvec(&c->gm->jread, c->hfin, c->ybuf) !=
+	   UDEC_OK)
+		return -1;
+	{
+		float lp = grown_mse(c->ybuf, c->target,
+				     GEN_GROWN_CONTEXT_DIM,
+				     c->gm->inv256, c->dbuf, c->sbuf,
+				     c->loss_val);
+		if(res) res->loss_pre = lp;
+	}
+	(void)udec_sub_batch(UDEC16, c->ybuf, c->target, c->dy,
+			     GEN_GROWN_CONTEXT_DIM);
+	grown_vec_scale(c->dy, c->gm->two_div_256,
+			GEN_GROWN_CONTEXT_DIM, c->dy);
+	return 0;
+}
+
+/* Backward: the transposed recursion over the five
+ * transposes, acquired at this function's declaration scope
+ * in the scratch arena. Per cycle, du_t and dm_t are stashed
+ * for the candidate stages and the state gradient is carried
+ * through the latent transpose plus the three context-path
+ * transposes. */
+static int grown_learn_full_backward(grown_learn_full_ctx *c)
+{
+	gen_grown *gm = c->gm;
+	udec_arena_reset(&gm->scratch);
+	if(udec_matrix_init(&gm->scratch, &c->latent_t, UDEC16,
+			    GEN_GROWN_LATENT_DIM,
+			    GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+	    udec_matrix_init(&gm->scratch, &c->jread_t, UDEC16,
+			     GEN_GROWN_LATENT_DIM,
+			     GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
+	    udec_matrix_init(&gm->scratch, &c->jwrite_t, UDEC16,
+			     GEN_GROWN_CONTEXT_DIM,
+			     GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+	    udec_matrix_init(&gm->scratch, &c->hemi_l_t, UDEC16,
+			     GEN_GROWN_LATENT_DIM,
+			     GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
+	    udec_matrix_init(&gm->scratch, &c->hemi_r_t, UDEC16,
+			     GEN_GROWN_LATENT_DIM,
+			     GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
+	    udec_matrix_transpose(&gm->latent, &c->latent_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->jread, &c->jread_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->jwrite, &c->jwrite_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->hemi_l, &c->hemi_l_t) !=
+		    UDEC_OK ||
+	    udec_matrix_transpose(&gm->hemi_r, &c->hemi_r_t) !=
+		    UDEC_OK)
+		return -1;
+	if(udec_matrix_matvec(&c->jread_t, c->dy, c->dh) != UDEC_OK)
+		return -1;
+	for(int t = c->cycles - 1; t >= 0; t--)
+	{
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		uint8_t *dm_t = c->dm_block + (size_t)t *
+						      GEN_GROWN_CONTEXT_DIM *
+						      GROWN_VB;
+		memcpy(du_t, c->dh,
+		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
+		if(udec_matrix_matvec(&c->jwrite_t, c->dh, c->dm) !=
+			    UDEC_OK ||
+		    udec_matrix_matvec(&c->latent_t, c->dh, c->dhl) !=
+			    UDEC_OK ||
+		    udec_matrix_matvec(&c->jread_t, c->dm, c->dhc) !=
+			    UDEC_OK ||
+		    udec_add_batch(UDEC16, c->dhl, c->dhc, c->dtmp,
+				   GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+		    udec_matrix_matvec(&c->hemi_l_t, c->dm, c->dhl) !=
+			    UDEC_OK ||
+		    udec_add_batch(UDEC16, c->dtmp, c->dhl, c->dhc,
+				   GEN_GROWN_LATENT_DIM) != UDEC_OK ||
+		    udec_matrix_matvec(&c->hemi_r_t, c->dm, c->dhl) !=
+			    UDEC_OK ||
+		    udec_add_batch(UDEC16, c->dhc, c->dhl, c->dh,
+				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
+			return -1;
+		memcpy(dm_t, c->dm,
+		       (size_t)GEN_GROWN_CONTEXT_DIM * GROWN_VB);
+	}
+	return 0;
+}
+
+/* JEPA candidate: as in the original transaction (the
+ * realized sketch held constant), over the full trace. */
+static int grown_learn_full_jepa(grown_learn_full_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_SKETCH_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		(void)udec_sub_batch(UDEC16, c->ws.pred_stash[t],
+				     c->ws.real_stash[t], c->dpred,
+				     GEN_GROWN_SKETCH_DIM);
+		grown_vec_scale(c->dpred, c->gm->two_div_512,
+				GEN_GROWN_SKETCH_DIM, c->dpred);
+		if(grown_grad_outer(&grad, c->dpred,
+				    GEN_GROWN_SKETCH_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
+			return -1;
+	}
+	return grown_form_candidate(c->gm, &c->gm->jepa, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JEPA],
+				    1048576u);
+}
+
+/* J-Space read candidate: the output gradient's outer product
+ * with the final state, plus the per-cycle merged-context
+ * gradients over the trace. First half of the J-Space block. */
+static int grown_learn_full_jread(grown_learn_full_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_CONTEXT_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
+		return -1;
+	if(grown_grad_outer(&grad, c->dy, GEN_GROWN_CONTEXT_DIM,
+			    c->hfin, GEN_GROWN_LATENT_DIM, &tmp) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		uint8_t *dm_t = c->dm_block + (size_t)t *
+						      GEN_GROWN_CONTEXT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, dm_t,
+				    GEN_GROWN_CONTEXT_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
+			return -1;
+	}
+	return grown_form_candidate(c->gm, &c->gm->jread, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JSPACE],
+				    524288u);
+}
+
+/* J-Space write candidate: the per-cycle latent gradients
+ * over the merged-context trace. Second half of the block. */
+static int grown_learn_full_jwrite(grown_learn_full_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_LATENT_DIM,
+				 GEN_GROWN_CONTEXT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, du_t,
+				    GEN_GROWN_LATENT_DIM,
+				    c->ws.m_stash[t],
+				    GEN_GROWN_CONTEXT_DIM, &tmp) != 0)
+			return -1;
+	}
+	return grown_form_candidate(c->gm, &c->gm->jwrite, &grad,
+				    c->lr_val,
+				    c->gm->cand[GEN_SPACE_JSPACE] +
+					    524288u,
+				    524288u);
+}
+
+/* One hemisphere candidate: the merged-context gradients over
+ * the state trace. Both hemispheres' trunk gradients have
+ * this form; each space's own weights take the step. (The
+ * read space's candidate adds the output term, in its own
+ * stage above.) */
+static int grown_learn_full_hemi(grown_learn_full_ctx *c,
+				 const udec_matrix *w, float *cand_out)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_CONTEXT_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		uint8_t *dm_t = c->dm_block + (size_t)t *
+						      GEN_GROWN_CONTEXT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, dm_t,
+				    GEN_GROWN_CONTEXT_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
+			return -1;
+	}
+	return grown_form_candidate(c->gm, w, &grad, c->lr_val,
+				    cand_out, 524288u);
+}
+
+/* Latent candidate: the per-cycle latent gradients over the
+ * state trace; the trailing scratch reset is the original
+ * transaction's (the commit works from the candidate blocks
+ * and the grid, not the scratch). */
+static int grown_learn_full_latent(grown_learn_full_ctx *c)
+{
+	udec_matrix grad;
+	udec_matrix tmp;
+	if(grown_learn_grad_pair(c->gm, &grad, &tmp,
+				 GEN_GROWN_LATENT_DIM,
+				 GEN_GROWN_LATENT_DIM) != 0)
+		return -1;
+	for(int t = 0; t < c->cycles; t++)
+	{
+		uint8_t *du_t = c->du_block + (size_t)t *
+						      GEN_GROWN_LATENT_DIM *
+						      GROWN_VB;
+		if(grown_grad_outer(&grad, du_t,
+				    GEN_GROWN_LATENT_DIM,
+				    c->ws.h_stash[t],
+				    GEN_GROWN_LATENT_DIM, &tmp) != 0)
+			return -1;
+	}
+	if(grown_form_candidate(c->gm, &c->gm->latent, &grad,
+				c->lr_val,
+				c->gm->cand[GEN_SPACE_LATENT],
+				4194304u) != 0)
+		return -1;
+	udec_arena_reset(&c->gm->scratch);
+	return 0;
+}
+
+/* One space's commit, with the census accumulated. */
+static void grown_commit_one_full(grown_learn_full_ctx *c,
+				  int space, int rule,
+				  uint64_t seed,
+				  gen_grown_learn_result *res)
+{
+	gen_u16_diag dg;
+	gen_gstate_apply_space(c->gm->gs, space, c->gm->cand[space],
+			       rule, seed, &dg);
+	if(res)
+	{
+		res->proposed_moved += dg.proposed_moved;
+		res->clamp_events += dg.clamp_events;
+		res->sat_candidate += dg.sat_candidate;
+	}
+}
+
+/* Commit, in canonical space order: every candidate already
+ * formed, so the applies below are the transaction's only
+ * grid writes. */
+static void grown_learn_full_commit(grown_learn_full_ctx *c,
+				    int rule, uint64_t seed,
+				    gen_grown_learn_result *res)
+{
+	if(res)
+	{
+		res->proposed_moved = 0;
+		res->clamp_events = 0;
+		res->sat_candidate = 0;
+	}
+	grown_commit_one_full(c, GEN_SPACE_LEFT, rule, seed, res);
+	grown_commit_one_full(c, GEN_SPACE_RIGHT, rule, seed, res);
+	grown_commit_one_full(c, GEN_SPACE_JEPA, rule, seed, res);
+	grown_commit_one_full(c, GEN_SPACE_JSPACE, rule, seed, res);
+	grown_commit_one_full(c, GEN_SPACE_LATENT, rule, seed, res);
+}
+
+/* Finish: reload the library view (all six loaded matrices)
+ * from the committed grid, then the post loss and the JEPA
+ * grade mean, in library ops. */
+static int grown_learn_full_finish(grown_learn_full_ctx *c,
+				   gen_grown_learn_result *res)
+{
+	static const char *const INV_CYCLES[GEN_GROWN_CYCLES_MAX + 1] =
+		{ "", "1", "0.5", "0.333333333333", "0.25" };
+	uint8_t y2[GEN_GROWN_CONTEXT_DIM * GROWN_VB];
+	uint8_t gacc[GROWN_VB];
+	uint8_t gmean[GROWN_VB];
+	uint8_t cinv[GROWN_VB];
+	if(grown_load_all(c->gm) != 0) return -1;
+	if(grown_load_hemispheres(c->gm) != 0) return -1;
+	if(gen_grown_forward_full(c->gm, c->h0, c->cycles, NULL, y2,
+				  NULL) != 0)
+		return -1;
+	if(res)
+		res->loss_post = grown_mse(y2, c->target,
+					   GEN_GROWN_CONTEXT_DIM,
+					   c->gm->inv256, c->dbuf,
+					   c->sbuf, c->loss_val);
+	memset(gacc, 0, sizeof gacc);
+	for(int t = 0; t < c->cycles; t++)
+		(void)udec_add(UDEC16, gacc, c->ws.grade_val[t], gacc);
+	if(udec_parse(UDEC16, INV_CYCLES[c->cycles], cinv) !=
+		    UDEC_OK ||
+	    udec_mul(UDEC16, gacc, cinv, gmean) != UDEC_OK)
+		return -1;
+	if(res) res->jepa_grade_mean = grown_value_to_float(gmean);
+	return 0;
+}
+
+int gen_grown_learn_full(gen_grown *gm, const uint8_t *h0,
+			 const uint8_t *target, int cycles,
+			 const char *lr_text, int rule,
+			 uint64_t seed, gen_grown_learn_result *res)
+{
+	grown_learn_full_ctx c;
+	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
+	GEN_ASSERT(lr_text != NULL);
+	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(grown_learn_full_begin(&c, gm, h0, target, cycles,
+				  lr_text) != 0)
+		return -1;
+	if(grown_learn_full_trunk(&c, res) != 0) return -1;
+	if(grown_learn_full_backward(&c) != 0) return -1;
+	if(grown_learn_full_jepa(&c) != 0) return -1;
+	if(grown_learn_full_jread(&c) != 0) return -1;
+	if(grown_learn_full_jwrite(&c) != 0) return -1;
+	if(grown_learn_full_hemi(&c, &gm->hemi_l,
+				 gm->cand[GEN_SPACE_LEFT]) != 0)
+		return -1;
+	if(grown_learn_full_hemi(&c, &gm->hemi_r,
+				 gm->cand[GEN_SPACE_RIGHT]) != 0)
+		return -1;
+	if(grown_learn_full_latent(&c) != 0) return -1;
+	grown_learn_full_commit(&c, rule, seed, res);
+	return grown_learn_full_finish(&c, res);
 }
