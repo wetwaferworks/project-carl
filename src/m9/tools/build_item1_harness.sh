@@ -34,7 +34,7 @@ if [ -f $B/gen_th.o ]; then THOBJS="$B/gen_th.o $B/mj_par.o"; fi
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -c $M/tools/item1_run.c -o $B/item1_run.o
 gcc -o $B/item1_run $B/item1_run.o $B/gen_grown.o $GENOBJS $UDECOBJS $THOBJS -lm -lpthread
 gcc -std=gnu11 $CF $INC -c $M/tools/item1_ctrl.c -o $B/item1_ctrl32.o
-gcc -o $B/item1_ctrl32 $B/item1_ctrl32.o $GENOBJS -lm
+gcc -o $B/item1_ctrl32 $B/item1_ctrl32.o $GENOBJS $THOBJS -lm
 gcc -std=gnu11 $CF $INC -DCTRL_FP64 -c $M/tools/item1_ctrl.c -o $B/item1_ctrl64.o
-gcc -o $B/item1_ctrl64 $B/item1_ctrl64.o $GENOBJS -lm
+gcc -o $B/item1_ctrl64 $B/item1_ctrl64.o $GENOBJS $THOBJS -lm
 echo BUILD OK

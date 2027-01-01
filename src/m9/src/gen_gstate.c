@@ -10,6 +10,7 @@
 
 #include "genesis/gen_udec16.h"
 #include "mjolnir/mj_hash.h"
+#include "gen_th.h"
 
 struct gen_gstate {
 	uint8_t *codes[GEN_SPACE_COUNT];   /* ngroups * 128 * 2 bytes */
@@ -256,23 +257,23 @@ static int gstate_clamp_h(long h)
 	return (int)h;
 }
 
-void gen_gstate_apply_space(gen_gstate *gs, int space,
-			    const float *cand, int rule, uint64_t seed,
-			    gen_u16_diag *diag)
+/* One contiguous group range of the V2 apply, exactly the
+ * serial loop's work over those groups: each element's full
+ * step (decode, draw, round, clamp, code write, residual
+ * write) performed whole by this one call, with diagnostics
+ * accumulated into the caller's own slot (design rules R1
+ * and R4: element ownership is whole, and the ledger write
+ * is inseparable from the apply). */
+static void gstate_apply_range(gen_gstate *gs, int space,
+			       const float *cand, int rule,
+			       uint64_t seed, uint64_t identity0,
+			       uint32_t glo, uint32_t ghi,
+			       gen_u16_diag *dg)
 {
-	GEN_ASSERT(gs != NULL && cand != NULL);
-	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
-	GEN_ASSERT(rule == GEN_U16_RNE || rule == GEN_U16_STOCH);
 	uint32_t n = gen_space_lookup(space)->grown_count;
-	uint64_t identity0 = 0;
-	gen_u16_diag local_diag;
-	gen_u16_diag *dg = diag ? diag : &local_diag;
-	memset(dg, 0, sizeof(*dg));
-	for(int s = 0; s < space; s++)
-		identity0 += gen_space_lookup(s)->grown_count;
-	for(uint32_t g0 = 0; g0 < n; g0 += GEN_UDEC16_GROUP)
+	for(uint32_t g = glo; g < ghi; g++)
 	{
-		uint32_t g = g0 / GEN_UDEC16_GROUP;
+		uint32_t g0 = g * GEN_UDEC16_GROUP;
 		uint32_t g1 = g0 + GEN_UDEC16_GROUP;
 		float sd = gs->scales[space][g];
 		if(g1 > n) g1 = n;
@@ -305,6 +306,111 @@ void gen_gstate_apply_space(gen_gstate *gs, int space,
 			cp[1] = (uint8_t)(((cnt + GEN_UDEC16_HMAX) >> 8) &
 					  0xff);
 			gs->residual[space][k] = y - (float)cnt;
+		}
+	}
+}
+
+/* One apply job's context: a group range and its own
+ * diagnostic slot, summed at the phase boundary in list
+ * order by the caller (rule R3). */
+typedef struct gstate_apply_job_ctx {
+	gen_gstate *gs;
+	int space;
+	const float *cand;
+	int rule;
+	uint64_t seed;
+	uint64_t identity0;
+	uint32_t glo;
+	uint32_t ghi;
+	gen_u16_diag diag;
+} gstate_apply_job_ctx;
+
+static int gstate_apply_job_run(void *vctx)
+{
+	gstate_apply_job_ctx *c = (gstate_apply_job_ctx *)vctx;
+	memset(&c->diag, 0, sizeof c->diag);
+	gstate_apply_range(c->gs, c->space, c->cand, c->rule,
+			   c->seed, c->identity0, c->glo, c->ghi,
+			   &c->diag);
+	return 0;
+}
+
+/* The V2 apply, under the Timing Handshake (phase P5 of the
+ * design): the space's groups are partitioned into element-
+ * range jobs at output granularity; each element is owned
+ * whole by exactly one job (its code, residual, draw, and
+ * diagnostics together); the draw is the stateless attested
+ * draw, a pure function of (seed, element identity), so who
+ * computes an element cannot change what it draws (rule
+ * R5). Diagnostics land in per-job slots and are summed
+ * serially at the boundary in list order. With one effective
+ * thread the apply is the serial loop over the whole range,
+ * unchanged. */
+void gen_gstate_apply_space(gen_gstate *gs, int space,
+			    const float *cand, int rule, uint64_t seed,
+			    gen_u16_diag *diag)
+{
+	GEN_ASSERT(gs != NULL && cand != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	GEN_ASSERT(rule == GEN_U16_RNE || rule == GEN_U16_STOCH);
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	uint32_t ngroups = (n + GEN_UDEC16_GROUP - 1) /
+			   GEN_UDEC16_GROUP;
+	uint64_t identity0 = 0;
+	gen_u16_diag local_diag;
+	gen_u16_diag *dg = diag ? diag : &local_diag;
+	unsigned eff = gen_th_threads_effective();
+	memset(dg, 0, sizeof(*dg));
+	for(int s = 0; s < space; s++)
+		identity0 += gen_space_lookup(s)->grown_count;
+	if(eff <= 1 || ngroups < 2)
+	{
+		gstate_apply_range(gs, space, cand, rule, seed,
+				   identity0, 0, ngroups, dg);
+		return;
+	}
+	{
+		gstate_apply_job_ctx jc[MJ_PAR_THREADS_MAX];
+		gen_th_job jobs[MJ_PAR_THREADS_MAX];
+		uint32_t njobs = (uint32_t)eff;
+		if(njobs > ngroups) njobs = ngroups;
+		for(uint32_t j = 0; j < njobs; j++)
+		{
+			jc[j].gs = gs;
+			jc[j].space = space;
+			jc[j].cand = cand;
+			jc[j].rule = rule;
+			jc[j].seed = seed;
+			jc[j].identity0 = identity0;
+			jc[j].glo = (uint32_t)((uint64_t)ngroups * j /
+					       njobs);
+			jc[j].ghi = (uint32_t)((uint64_t)ngroups *
+					       (j + 1) / njobs);
+			memset(&jc[j].diag, 0, sizeof jc[j].diag);
+			jobs[j].name = "apply-range";
+			jobs[j].run = gstate_apply_job_run;
+			jobs[j].ctx = &jc[j];
+			jobs[j].status = 0;
+		}
+		/* The apply jobs cannot fail (the range work has
+		 * no failure return, as in the serial code); the
+		 * phase call is the boundary discipline, and its
+		 * verdict is checked like every other phase's. */
+		if(gen_th_run_jobs("apply", jobs, njobs) != 0)
+		{
+			/* Unreachable by construction; if it ever
+			 * fired, the partial diagnostics are not
+			 * summed and the zeroed totals stand as the
+			 * incident's record. */
+			return;
+		}
+		for(uint32_t j = 0; j < njobs; j++)
+		{
+			dg->proposed_moved += jc[j].diag.proposed_moved;
+			dg->clamp_events += jc[j].diag.clamp_events;
+			dg->sat_candidate += jc[j].diag.sat_candidate;
+			dg->zero_scale_groups +=
+				jc[j].diag.zero_scale_groups;
 		}
 	}
 }

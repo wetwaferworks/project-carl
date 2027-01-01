@@ -157,6 +157,11 @@ typedef struct gen_grown_forward_result {
 	char pred_digest[GEN_GROWN_CYCLES_MAX][65];
 	char realized_digest[GEN_GROWN_CYCLES_MAX][65];
 	char record_digest[65];
+	/* Timing Handshake execution metadata: recorded, and
+	 * under the determinism contract never an input to any
+	 * number above. */
+	uint32_t threads_requested;
+	uint32_t threads_effective;
 } gen_grown_forward_result;
 
 /* Learn outcome: trunk loss before and after the transaction
@@ -171,6 +176,8 @@ typedef struct gen_grown_learn_result {
 	uint64_t proposed_moved;
 	uint64_t clamp_events;
 	uint64_t sat_candidate;
+	uint32_t threads_requested;
+	uint32_t threads_effective;
 } gen_grown_learn_result;
 
 /* Create the grown compute model over the caller's grid state
@@ -275,6 +282,15 @@ int gen_grown_reload(gen_grown *gm);
 uint64_t gen_grown_last_moved(const gen_grown *gm, int space);
 uint64_t gen_grown_last_clamp(const gen_grown *gm, int space);
 uint64_t gen_grown_last_sat(const gen_grown *gm, int space);
+
+/* Timing Handshake thread configuration (gen_th layer):
+ * requested is what the caller asked for (0 = processor
+ * count), effective the clamped value the executor uses.
+ * Recorded in the result structs as metadata; it must not
+ * move any number. Default 1 (the serial configuration). */
+void gen_grown_set_threads(unsigned requested);
+unsigned gen_grown_threads_requested(void);
+unsigned gen_grown_threads_effective(void);
 
 /* Forward-only validation: the hemisphere-inclusive forward
  * at cycles, then the trunk MSE against target computed in

@@ -16,9 +16,11 @@
  * by JD); functions kept short (Rule 4); entry preconditions
  * asserted (Rule 5); smallest scope for all data (Rule 6);
  * every library return checked (Rule 7); no preprocessor
- * tricks beyond include guards and constants (Rule 8); no
- * function pointers at all in this module (Rule 9 as amended
- * by D1: none needed, none used); zero warnings under the
+ * tricks beyond include guards and constants (Rule 8); function
+ * pointers only as the Timing Handshake layer's job functions
+ * (mj_par_fn ranges and gen_th job lists, filled once at phase
+ * construction and never mutated during a phase; Rule 9 as
+ * amended by D1); zero warnings under the
  * tree's flags and -fanalyzer evidence in the build report
  * (Rule 10). */
 #include "gen_grown.h"
@@ -27,6 +29,7 @@
 #include <string.h>
 
 #include "mjolnir/mj_hash.h"
+#include "gen_th.h"
 
 #define UDEC_STATIC 1
 #include "udec.h"
@@ -102,6 +105,144 @@ static void grown_vec_scale(const uint8_t *v, const uint8_t *s,
 	for(uint32_t i = 0; i < n; i++)
 		(void)udec_mul(UDEC16, v + (size_t)i * GROWN_VB, s,
 			       out + (size_t)i * GROWN_VB);
+}
+
+
+/* ---- Timing Handshake parallel operators (design Section 5) ----
+ *
+ * Every operator below partitions at output granularity only
+ * (rule R1): a row block of a matvec is the same dot products
+ * the serial call computes for those rows, in the same
+ * internal order; the accumulation dimension is never the
+ * partition dimension (rule R2); jobs write disjoint output
+ * ranges and record failures in per-range slots indexed by
+ * range start (rules R3, R4). The library calls inside a job
+ * are the whole-call entry points on submatrix views. Q1 of
+ * the qualification battery proves partitioned-call identity
+ * and concurrent-call reentrancy for every entry point used
+ * here; the job-size floor (gen_th) keeps small operations
+ * on the serial path. */
+
+typedef struct grown_mv_ctx {
+	const udec_matrix *a;
+	const uint8_t *x;
+	uint8_t *y;
+	int err[GEN_GROWN_LATENT_DIM];
+} grown_mv_ctx;
+
+static void grown_mv_job(void *vctx, uint32_t lo, uint32_t hi)
+{
+	grown_mv_ctx *c = (grown_mv_ctx *)vctx;
+	udec_matrix sub;
+	sub.w = c->a->w;
+	sub.rows = (size_t)(hi - lo);
+	sub.cols = c->a->cols;
+	sub.data = c->a->data + (size_t)lo * c->a->cols * GROWN_VB;
+	if(udec_matrix_matvec(&sub, c->x,
+			      c->y + (size_t)lo * GROWN_VB) != UDEC_OK)
+		c->err[lo] = 1;
+}
+
+/* udec_matrix_matvec, partitioned by output rows under the
+ * handshake. Return convention matches the library's
+ * (UDEC_OK on success). */
+static int grown_matvec_par(const udec_matrix *a, const uint8_t *x,
+			    uint8_t *y)
+{
+	grown_mv_ctx c;
+	c.a = a;
+	c.x = x;
+	c.y = y;
+	memset(c.err, 0, sizeof c.err);
+	gen_th_par_for((uint32_t)a->rows, (uint64_t)a->cols,
+		       grown_mv_job, &c);
+	for(uint32_t i = 0; i < (uint32_t)a->rows; i++)
+		if(c.err[i]) return -1;
+	return UDEC_OK;
+}
+
+/* An elementwise matrix operation (scale by a scalar value,
+ * subtract, add), partitioned by output rows the same way. */
+typedef struct grown_mop_ctx {
+	const udec_matrix *a;
+	const udec_matrix *b;
+	const uint8_t *s;
+	udec_matrix *out;
+	int mode; /* 0 scale, 1 sub, 2 add */
+	int err[GEN_GROWN_LATENT_DIM];
+} grown_mop_ctx;
+
+static void grown_mop_view(const udec_matrix *m, uint32_t lo,
+			   uint32_t hi, udec_matrix *v)
+{
+	v->w = m->w;
+	v->rows = (size_t)(hi - lo);
+	v->cols = m->cols;
+	v->data = m->data + (size_t)lo * m->cols * GROWN_VB;
+}
+
+static void grown_mop_job(void *vctx, uint32_t lo, uint32_t hi)
+{
+	grown_mop_ctx *c = (grown_mop_ctx *)vctx;
+	udec_matrix av, bv, ov;
+	int rc;
+	grown_mop_view(c->a, lo, hi, &av);
+	grown_mop_view(c->out, lo, hi, &ov);
+	if(c->mode == 0)
+		rc = udec_matrix_scale(&av, c->s, &ov);
+	else
+	{
+		grown_mop_view(c->b, lo, hi, &bv);
+		rc = c->mode == 1 ? udec_matrix_sub(&av, &bv, &ov)
+				  : udec_matrix_add(&av, &bv, &ov);
+	}
+	if(rc != UDEC_OK) c->err[lo] = 1;
+}
+
+static int grown_mop_par(const udec_matrix *a, const udec_matrix *b,
+			 const uint8_t *s, udec_matrix *out, int mode)
+{
+	grown_mop_ctx c;
+	c.a = a;
+	c.b = b;
+	c.s = s;
+	c.out = out;
+	c.mode = mode;
+	memset(c.err, 0, sizeof c.err);
+	gen_th_par_for((uint32_t)a->rows, (uint64_t)a->cols,
+		       grown_mop_job, &c);
+	for(uint32_t i = 0; i < (uint32_t)a->rows; i++)
+		if(c.err[i]) return -1;
+	return 0;
+}
+
+/* The candidate conversion step of grown_form_candidate:
+ * per-element library conversion into the float candidate
+ * block, run as an explicit phase job list (each job owns an
+ * element range and its own outcome slot). */
+typedef struct grown_conv_ctx {
+	const uint8_t *data;
+	float *out;
+	uint32_t lo;
+	uint32_t hi;
+} grown_conv_ctx;
+
+static int grown_conv_run(void *vctx)
+{
+	grown_conv_ctx *c = (grown_conv_ctx *)vctx;
+	for(uint32_t i = c->lo; i < c->hi; i++)
+	{
+		uint64_t bits = 0;
+		uint32_t b32;
+		if(udec_to_binary_float_bits(UDEC16, UDEC_FP_FMT_FP32,
+					     c->data +
+						     (size_t)i * GROWN_VB,
+					     &bits) != UDEC_OK)
+			return -1;
+		b32 = (uint32_t)bits;
+		memcpy(c->out + i, &b32, sizeof b32);
+	}
+	return 0;
 }
 
 /* Mean squared error of a against b over n values, scaled by
@@ -461,20 +602,20 @@ static int grown_run(gen_grown *gm, const uint8_t *h0, int cycles,
 		if(ws->h_stash[t])
 			memcpy(ws->h_stash[t], ws->hcur,
 			       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->jread, ws->hcur, ws->ctx) !=
+		if(grown_matvec_par(&gm->jread, ws->hcur, ws->ctx) !=
 		   UDEC_OK)
 			return -1;
 		if(ws->ctx_stash[t])
 			memcpy(ws->ctx_stash[t], ws->ctx,
 			       (size_t)GEN_GROWN_CONTEXT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->latent, ws->hcur, ws->u) !=
+		if(grown_matvec_par(&gm->latent, ws->hcur, ws->u) !=
 			   UDEC_OK ||
-		    udec_matrix_matvec(&gm->jwrite, ws->ctx, ws->wv) !=
+		    grown_matvec_par(&gm->jwrite, ws->ctx, ws->wv) !=
 			   UDEC_OK ||
 		    udec_add_batch(UDEC16, ws->u, ws->wv, ws->hnext,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
 			return -1;
-		if(udec_matrix_matvec(&gm->jepa, ws->hcur, ws->pred) !=
+		if(grown_matvec_par(&gm->jepa, ws->hcur, ws->pred) !=
 		   UDEC_OK)
 			return -1;
 		grown_pool(gm, ws->hnext, ws->realized);
@@ -516,6 +657,10 @@ static int grown_run(gen_grown *gm, const uint8_t *h0, int cycles,
 	if(res)
 	{
 		res->cycles = cycles;
+		res->threads_requested =
+			(uint32_t)gen_th_threads_requested();
+		res->threads_effective =
+			(uint32_t)gen_th_threads_effective();
 		mj_sha256_final(&rc, rdig);
 		grown_hex(rdig, res->record_digest);
 	}
@@ -537,7 +682,7 @@ int gen_grown_forward(gen_grown *gm, const uint8_t *h0, int cycles,
 		if(!hf) return -1;
 		memcpy(hf, ws.hcur,
 		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->jread, hf, y_out) != UDEC_OK)
+		if(grown_matvec_par(&gm->jread, hf, y_out) != UDEC_OK)
 			return -1;
 	}
 	return 0;
@@ -548,22 +693,58 @@ int gen_grown_forward(gen_grown *gm, const uint8_t *h0, int cycles,
 /* grad += a (na values) outer b (nb values), by the library's
  * matmul on wrapped views of the caller's vectors; tmp is the
  * caller's na x nb scratch matrix. No allocation. */
+typedef struct grown_outer_ctx {
+	udec_matrix *grad;
+	udec_matrix *tmp;
+	const uint8_t *a;
+	const uint8_t *b;
+	uint32_t nb;
+	int err[GEN_GROWN_LATENT_DIM];
+} grown_outer_ctx;
+
+static void grown_outer_job(void *vctx, uint32_t lo, uint32_t hi)
+{
+	grown_outer_ctx *c = (grown_outer_ctx *)vctx;
+	udec_matrix d;
+	udec_matrix r;
+	udec_matrix tv;
+	udec_matrix gv;
+	d.w = UDEC16;
+	d.rows = (size_t)(hi - lo);
+	d.cols = 1;
+	d.data = (uint8_t *)c->a + (size_t)lo * GROWN_VB;
+	r.w = UDEC16;
+	r.rows = 1;
+	r.cols = c->nb;
+	r.data = (uint8_t *)c->b;
+	tv.w = UDEC16;
+	tv.rows = (size_t)(hi - lo);
+	tv.cols = c->nb;
+	tv.data = c->tmp->data + (size_t)lo * c->nb * GROWN_VB;
+	gv.w = UDEC16;
+	gv.rows = (size_t)(hi - lo);
+	gv.cols = c->nb;
+	gv.data = c->grad->data + (size_t)lo * c->nb * GROWN_VB;
+	if(udec_matrix_matmul(&d, &r, &tv) != UDEC_OK ||
+	   udec_matrix_add(&gv, &tv, &gv) != UDEC_OK)
+		c->err[lo] = 1;
+}
+
 static int grown_grad_outer(udec_matrix *grad, const uint8_t *a,
 			    uint32_t na, const uint8_t *b, uint32_t nb,
 			    udec_matrix *tmp)
 {
-	udec_matrix d;
-	udec_matrix r;
-	d.w = UDEC16;
-	d.rows = na;
-	d.cols = 1;
-	d.data = (uint8_t *)a;
-	r.w = UDEC16;
-	r.rows = 1;
-	r.cols = nb;
-	r.data = (uint8_t *)b;
-	if(udec_matrix_matmul(&d, &r, tmp) != UDEC_OK) return -1;
-	return udec_matrix_add(grad, tmp, grad) == UDEC_OK ? 0 : -1;
+	grown_outer_ctx c;
+	c.grad = grad;
+	c.tmp = tmp;
+	c.a = a;
+	c.b = b;
+	c.nb = nb;
+	memset(c.err, 0, sizeof c.err);
+	gen_th_par_for(na, (uint64_t)nb, grown_outer_job, &c);
+	for(uint32_t i = 0; i < na; i++)
+		if(c.err[i]) return -1;
+	return 0;
 }
 
 /* candidate = W - lr * grad, formed in library arithmetic and
@@ -585,20 +766,32 @@ static int grown_form_candidate(gen_grown *gm, const udec_matrix *w,
 	    udec_matrix_init(&gm->scratch, &candm, UDEC16, w->rows,
 			     w->cols) != UDEC_OK)
 		return -1;
-	if(udec_matrix_scale(grad, lr, &scaled) != UDEC_OK ||
-	    udec_matrix_sub(w, &scaled, &candm) != UDEC_OK)
+	if(grown_mop_par(grad, NULL, lr, &scaled, 0) != 0 ||
+	    grown_mop_par(w, &scaled, NULL, &candm, 1) != 0)
 		return -1;
-	for(uint32_t i = 0; i < count; i++)
 	{
-		uint64_t bits = 0;
-		uint32_t b32;
-		if(udec_to_binary_float_bits(UDEC16, UDEC_FP_FMT_FP32,
-					     candm.data +
-						     (size_t)i * GROWN_VB,
-					     &bits) != UDEC_OK)
+		grown_conv_ctx cc[MJ_PAR_THREADS_MAX];
+		gen_th_job jobs[MJ_PAR_THREADS_MAX];
+		uint32_t njobs = gen_th_threads_effective();
+		if(njobs > (uint32_t)MJ_PAR_THREADS_MAX)
+			njobs = MJ_PAR_THREADS_MAX;
+		if((uint64_t)count < (uint64_t)GEN_TH_WORK_FLOOR)
+			njobs = 1;
+		for(uint32_t j = 0; j < njobs; j++)
+		{
+			cc[j].data = candm.data;
+			cc[j].out = cand_floats;
+			cc[j].lo = (uint32_t)((uint64_t)count * j /
+					      njobs);
+			cc[j].hi = (uint32_t)((uint64_t)count *
+					      (j + 1) / njobs);
+			jobs[j].name = "convert-range";
+			jobs[j].run = grown_conv_run;
+			jobs[j].ctx = &cc[j];
+			jobs[j].status = 0;
+		}
+		if(gen_th_run_jobs("candidate-form", jobs, njobs) != 0)
 			return -1;
-		b32 = (uint32_t)bits;
-		memcpy(cand_floats + i, &b32, sizeof b32);
 	}
 	return 0;
 }
@@ -682,7 +875,7 @@ static int grown_learn_begin(grown_learn_ctx *c, gen_grown *gm,
 static int grown_learn_trunk(grown_learn_ctx *c,
 			     gen_grown_learn_result *res)
 {
-	if(udec_matrix_matvec(&c->gm->jread, c->hfin, c->ybuf) !=
+	if(grown_matvec_par(&c->gm->jread, c->hfin, c->ybuf) !=
 	   UDEC_OK)
 		return -1;
 	{
@@ -724,7 +917,7 @@ static int grown_learn_backward(grown_learn_ctx *c)
 	    udec_matrix_transpose(&gm->jwrite, &c->jwrite_t) !=
 		    UDEC_OK)
 		return -1;
-	if(udec_matrix_matvec(&c->jread_t, c->dy, c->dh) != UDEC_OK)
+	if(grown_matvec_par(&c->jread_t, c->dy, c->dh) != UDEC_OK)
 		return -1;
 	for(int t = c->cycles - 1; t >= 0; t--)
 	{
@@ -736,11 +929,11 @@ static int grown_learn_backward(grown_learn_ctx *c)
 							  GROWN_VB;
 		memcpy(du_t, c->dh,
 		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&c->jwrite_t, c->dh, dctx_t) !=
+		if(grown_matvec_par(&c->jwrite_t, c->dh, dctx_t) !=
 			    UDEC_OK ||
-		    udec_matrix_matvec(&c->latent_t, c->dh, c->dhl) !=
+		    grown_matvec_par(&c->latent_t, c->dh, c->dhl) !=
 			    UDEC_OK ||
-		    udec_matrix_matvec(&c->jread_t, dctx_t, c->dhc) !=
+		    grown_matvec_par(&c->jread_t, dctx_t, c->dhc) !=
 			    UDEC_OK ||
 		    udec_add_batch(UDEC16, c->dhl, c->dhc, c->dh,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
@@ -969,6 +1162,13 @@ int gen_grown_learn(gen_grown *gm, const uint8_t *h0,
 	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
 	GEN_ASSERT(lr_text != NULL);
 	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(res)
+	{
+		res->threads_requested =
+			(uint32_t)gen_th_threads_requested();
+		res->threads_effective =
+			(uint32_t)gen_th_threads_effective();
+	}
 	if(grown_learn_begin(&c, gm, h0, target, cycles, lr_text) !=
 	   0)
 		return -1;
@@ -1089,11 +1289,11 @@ static int grown_run_full(gen_grown *gm, const uint8_t *h0,
 		if(ws->h_stash[t])
 			memcpy(ws->h_stash[t], ws->hcur,
 			       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->jread, ws->hcur, ws->ctx) !=
+		if(grown_matvec_par(&gm->jread, ws->hcur, ws->ctx) !=
 			   UDEC_OK ||
-		    udec_matrix_matvec(&gm->hemi_l, ws->hcur, ws->sl) !=
+		    grown_matvec_par(&gm->hemi_l, ws->hcur, ws->sl) !=
 			   UDEC_OK ||
-		    udec_matrix_matvec(&gm->hemi_r, ws->hcur, ws->sr) !=
+		    grown_matvec_par(&gm->hemi_r, ws->hcur, ws->sr) !=
 			   UDEC_OK ||
 		    udec_add_batch(UDEC16, ws->ctx, ws->sl, ws->mtmp,
 				   GEN_GROWN_CONTEXT_DIM) != UDEC_OK ||
@@ -1103,14 +1303,14 @@ static int grown_run_full(gen_grown *gm, const uint8_t *h0,
 		if(ws->m_stash[t])
 			memcpy(ws->m_stash[t], ws->mrg,
 			       (size_t)GEN_GROWN_CONTEXT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->latent, ws->hcur, ws->u) !=
+		if(grown_matvec_par(&gm->latent, ws->hcur, ws->u) !=
 			   UDEC_OK ||
-		    udec_matrix_matvec(&gm->jwrite, ws->mrg, ws->wv) !=
+		    grown_matvec_par(&gm->jwrite, ws->mrg, ws->wv) !=
 			   UDEC_OK ||
 		    udec_add_batch(UDEC16, ws->u, ws->wv, ws->hnext,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
 			return -1;
-		if(udec_matrix_matvec(&gm->jepa, ws->hcur, ws->pred) !=
+		if(grown_matvec_par(&gm->jepa, ws->hcur, ws->pred) !=
 		   UDEC_OK)
 			return -1;
 		grown_pool(gm, ws->hnext, ws->realized);
@@ -1152,6 +1352,10 @@ static int grown_run_full(gen_grown *gm, const uint8_t *h0,
 	if(res)
 	{
 		res->cycles = cycles;
+		res->threads_requested =
+			(uint32_t)gen_th_threads_requested();
+		res->threads_effective =
+			(uint32_t)gen_th_threads_effective();
 		mj_sha256_final(&rc, rdig);
 		grown_hex(rdig, res->record_digest);
 	}
@@ -1176,7 +1380,7 @@ int gen_grown_forward_full(gen_grown *gm, const uint8_t *h0,
 		if(!hf) return -1;
 		memcpy(hf, ws.hcur,
 		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&gm->jread, hf, y_out) != UDEC_OK)
+		if(grown_matvec_par(&gm->jread, hf, y_out) != UDEC_OK)
 			return -1;
 	}
 	return 0;
@@ -1262,7 +1466,7 @@ static int grown_learn_full_begin(grown_learn_full_ctx *c,
 static int grown_learn_full_trunk(grown_learn_full_ctx *c,
 				  gen_grown_learn_result *res)
 {
-	if(udec_matrix_matvec(&c->gm->jread, c->hfin, c->ybuf) !=
+	if(grown_matvec_par(&c->gm->jread, c->hfin, c->ybuf) !=
 	   UDEC_OK)
 		return -1;
 	{
@@ -1315,7 +1519,7 @@ static int grown_learn_full_backward(grown_learn_full_ctx *c)
 	    udec_matrix_transpose(&gm->hemi_r, &c->hemi_r_t) !=
 		    UDEC_OK)
 		return -1;
-	if(udec_matrix_matvec(&c->jread_t, c->dy, c->dh) != UDEC_OK)
+	if(grown_matvec_par(&c->jread_t, c->dy, c->dh) != UDEC_OK)
 		return -1;
 	for(int t = c->cycles - 1; t >= 0; t--)
 	{
@@ -1327,19 +1531,19 @@ static int grown_learn_full_backward(grown_learn_full_ctx *c)
 						      GROWN_VB;
 		memcpy(du_t, c->dh,
 		       (size_t)GEN_GROWN_LATENT_DIM * GROWN_VB);
-		if(udec_matrix_matvec(&c->jwrite_t, c->dh, c->dm) !=
+		if(grown_matvec_par(&c->jwrite_t, c->dh, c->dm) !=
 			    UDEC_OK ||
-		    udec_matrix_matvec(&c->latent_t, c->dh, c->dhl) !=
+		    grown_matvec_par(&c->latent_t, c->dh, c->dhl) !=
 			    UDEC_OK ||
-		    udec_matrix_matvec(&c->jread_t, c->dm, c->dhc) !=
+		    grown_matvec_par(&c->jread_t, c->dm, c->dhc) !=
 			    UDEC_OK ||
 		    udec_add_batch(UDEC16, c->dhl, c->dhc, c->dtmp,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-		    udec_matrix_matvec(&c->hemi_l_t, c->dm, c->dhl) !=
+		    grown_matvec_par(&c->hemi_l_t, c->dm, c->dhl) !=
 			    UDEC_OK ||
 		    udec_add_batch(UDEC16, c->dtmp, c->dhl, c->dhc,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK ||
-		    udec_matrix_matvec(&c->hemi_r_t, c->dm, c->dhl) !=
+		    grown_matvec_par(&c->hemi_r_t, c->dm, c->dhl) !=
 			    UDEC_OK ||
 		    udec_add_batch(UDEC16, c->dhc, c->dhl, c->dh,
 				   GEN_GROWN_LATENT_DIM) != UDEC_OK)
@@ -1581,6 +1785,13 @@ int gen_grown_learn_full(gen_grown *gm, const uint8_t *h0,
 	GEN_ASSERT(gm != NULL && h0 != NULL && target != NULL);
 	GEN_ASSERT(lr_text != NULL);
 	if(cycles < 1 || cycles > GEN_GROWN_CYCLES_MAX) return -1;
+	if(res)
+	{
+		res->threads_requested =
+			(uint32_t)gen_th_threads_requested();
+		res->threads_effective =
+			(uint32_t)gen_th_threads_effective();
+	}
 	if(grown_learn_full_begin(&c, gm, h0, target, cycles,
 				  lr_text) != 0)
 		return -1;
@@ -1657,9 +1868,32 @@ int gen_grown_validate_full(gen_grown *gm, const uint8_t *h0,
 	if(!hfin) return -1;
 	if(grown_run_full(gm, h0, cycles, &ws, hfin, NULL) != 0)
 		return -1;
-	if(udec_matrix_matvec(&gm->jread, hfin, ybuf) != UDEC_OK)
+	if(grown_matvec_par(&gm->jread, hfin, ybuf) != UDEC_OK)
 		return -1;
 	*loss_out = grown_mse(ybuf, target, GEN_GROWN_CONTEXT_DIM,
 			      gm->inv256, dbuf, sbuf, loss_val);
 	return 0;
+}
+
+/* ---- Timing Handshake configuration (design Sections 5, 10) ----
+ *
+ * Thread count is an execution parameter, recorded in the
+ * forward and learn results as metadata; under the
+ * determinism contract it must not move any number. The
+ * configuration itself lives in the gen_th layer; these
+ * entry points are the grown model's surface for it. */
+
+void gen_grown_set_threads(unsigned requested)
+{
+	gen_th_set_threads(requested);
+}
+
+unsigned gen_grown_threads_requested(void)
+{
+	return gen_th_threads_requested();
+}
+
+unsigned gen_grown_threads_effective(void)
+{
+	return gen_th_threads_effective();
 }

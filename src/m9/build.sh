@@ -77,11 +77,13 @@ if [ "${1:-}" = "win" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
     o=build/win/$(basename $f .c).o; $W -std=gnu11 -include src/win_compat.h $CF $INC -c $f -o $o
   done
   $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_grown.c -o build/win/gen_grown.o
+  $W -std=gnu11 $CF $INC -c $M/mj_par.c -o build/win/mj_par.o
+  $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_th.c -o build/win/gen_th.o
   $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/win/test_grown.o
-  $W -o build/win/test_grown.exe build/win/test_grown.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o $WUDECOBJS -lm -static
+  $W -o build/win/test_grown.exe build/win/test_grown.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o build/win/gen_th.o build/win/mj_par.o $WUDECOBJS -lm -static
   echo "Built build/win/test_grown.exe (Latent + JEPA cross build)"
   $W -std=gnu11 -include src/win_compat.h $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_hemi.c -o build/win/test_hemi.o
-  $W -o build/win/test_hemi.exe build/win/test_hemi.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o $WUDECOBJS -lm -static
+  $W -o build/win/test_hemi.exe build/win/test_hemi.o build/win/gen_grown.o build/win/gen_gstate.o build/win/gen_spaces.o build/win/gen_model.o build/win/gen_udec16.o build/win/gen_u16train.o build/win/mj_hash.o build/win/mj_common.o build/win/gen_th.o build/win/mj_par.o $WUDECOBJS -lm -static
   echo "Built build/win/test_hemi.exe (hemisphere extension cross build)"
 fi
 # Power of Ten gates (Rule 10): the no-allocation-in-loops census, the
@@ -89,6 +91,10 @@ fi
 # every build; a gate failure fails the build. See gates/README.md. The
 # LeakSanitizer test configuration is gates/run_lsan.sh.
 gcc -std=gnu11 $CF $INC -c vendor/mjolnir/mj_par.c -o build/linux/mj_par.o
+# Timing Handshake executor layer (Carl-side, above mj_par):
+# the threaded grown build links it wherever gen_grown or
+# gen_gstate is linked.
+gcc -std=gnu11 $CF $INC -c src/gen_th.c -o build/linux/gen_th.o
 gcc -std=gnu11 $CF $INC -c tests/test_genesis_core.c -o build/linux/test_genesis_core.o
 gcc -o build/linux/test_genesis_core build/linux/test_genesis_core.o $GENOBJS build/linux/gen_tasks.o build/linux/gen_e.o build/linux/gen_u16train.o build/linux/pet_emotion_probe.o build/linux/gen_audit.o build/linux/mj_par.o -lm -lpthread
 gcc -std=gnu11 $CF $INC -c tests/test_learner_and_render.c -o build/linux/test_learner_and_render.o
@@ -110,7 +116,7 @@ gcc -o build/linux/test_spaces build/linux/test_spaces.o build/linux/gen_spaces.
 echo "Built build/linux/test_spaces (six-space floor test)"
 gcc -std=gnu11 $CF $INC -c src/gen_gstate.c -o build/linux/gen_gstate.o
 gcc -std=gnu11 $CF $INC -c tests/test_gstate.c -o build/linux/test_gstate.o
-gcc -o build/linux/test_gstate build/linux/test_gstate.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o -lm
+gcc -o build/linux/test_gstate build/linux/test_gstate.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_th.o build/linux/mj_par.o $GENOBJS build/linux/gen_u16train.o -lm -lpthread
 echo "Built build/linux/test_gstate (grown stored-state proofs)"
 # Prong 1, Latent + JEPA (2027-01-01, JD's word): the UDecimal C
 # library (udecimal-runtime/c-lib) compiled into the m9 build as
@@ -127,12 +133,19 @@ for f in udec udec_detect udec_exact udec_batch udec_matrix udec_conv udec_hub u
 done
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c src/gen_grown.c -o build/linux/gen_grown.o
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_grown.c -o build/linux/test_grown.o
-gcc -o build/linux/test_grown build/linux/test_grown.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
+gcc -o build/linux/test_grown build/linux/test_grown.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_th.o build/linux/mj_par.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm -lpthread
 echo "Built build/linux/test_grown (Latent + JEPA on the UDecimal library)"
 # Prong 1, hemisphere extension (design Step 3.2): the proof test for
 # the hemisphere-inclusive grown model, against the same gen_grown
 # objects. The original test_grown proofs are untouched by it.
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_hemi.c -o build/linux/test_hemi.o
-gcc -o build/linux/test_hemi build/linux/test_hemi.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
+gcc -o build/linux/test_hemi build/linux/test_hemi.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_th.o build/linux/mj_par.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm -lpthread
+# Timing Handshake qualification tests (Q1 partitioned-call
+# identity and reentrancy; Q6 is driven by
+# gates/run_th_phase_tests.sh, Q4 by
+# gates/run_th_interrupt_proof.sh).
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I../../../udecimal-runtime/c-lib -c tests/test_th_q1.c -o build/linux/test_th_q1.o
+gcc -o build/linux/test_th_q1 build/linux/test_th_q1.o build/linux/gen_th.o build/linux/mj_par.o $UDECOBJS -lm -lpthread
+echo "Built build/linux/test_th_q1 (Timing Handshake Q1)"
 echo "Built build/linux/test_hemi (hemisphere extension proofs)"
 bash gates/run_gates.sh

@@ -161,6 +161,8 @@ static int mode_run(int argc, char **argv)
 		else if(!strcmp(argv[i], "--out")) out = argv[i + 1];
 		else if(!strcmp(argv[i], "--progress")) pdir = argv[i + 1];
 		else if(!strcmp(argv[i], "--src-rev")) src_rev = argv[i + 1];
+		else if(!strcmp(argv[i], "--threads"))
+			gen_grown_set_threads((unsigned)atoi(argv[i + 1]));
 		else if(!strcmp(argv[i], "--lib-rev")) lib_rev = argv[i + 1];
 	}
 	if(!arm || !out || !pdir || rep < 1 || rep > 8) return 2;
@@ -317,6 +319,10 @@ static int mode_run(int argc, char **argv)
 		fprintf(mf, " \"backend_requested\": \"AUTO\",\n");
 		fprintf(mf, " \"backend_effective\": \"%s\",\n",
 			tier_name((int)udec_cpu_tier()));
+		fprintf(mf, " \"threads_requested\": %u,\n",
+			gen_grown_threads_requested());
+		fprintf(mf, " \"threads_effective\": %u,\n",
+			gen_grown_threads_effective());
 		fprintf(mf, " \"status\": \"sealed\",\n");
 		fprintf(mf, " \"initial_validation_loss\": %.9g,\n",
 			(double)loss_init);
@@ -589,6 +595,8 @@ static int mode_verify(const char *manifest, const char *dir)
 
 int main(int argc, char **argv)
 {
+	const char *th_env = getenv("ITEM1_THREADS");
+	if(th_env) gen_grown_set_threads((unsigned)atoi(th_env));
 	if(argc >= 2 && !strcmp(argv[1], "run"))
 		return mode_run(argc, argv);
 	if(argc >= 4 && !strcmp(argv[1], "gate"))
