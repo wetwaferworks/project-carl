@@ -21,6 +21,7 @@ This repository gathers the source, model weights, reports and run data in one p
 |---|---|
 | `src/m8/` | Production M8 source (extended dreams) |
 | `src/m8-priority1/` | Experimental Priority 1 branch: zero-LR fix, nine-action masked objective, eligibility masking, flip-rate and KL_9 telemetry |
+| `src/m9/` | M9 milestone: formed 2027-01-01 from the UDEC16-routed `genesis-doom-nightmare` tree: UDEC16 default learner, GNCK2 checkpoints, FP32 learner retained as the explicit `hs_doom_genesis_fp32` variant |
 | `src/m7/`, `src/m6/`, `src/m5/`, `src/m1/` | Earlier milestone sources |
 | `src/genesis-doom-nightmare/` | The original Genesis Doom Nightmare source |
 | `src/workstation-snapshot/` | Source snapshot kept with the Workstation report folder |
