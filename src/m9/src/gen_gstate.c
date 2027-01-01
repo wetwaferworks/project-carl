@@ -1,0 +1,287 @@
+/* gen_gstate.c - grown-configuration stored state. See
+ * gen_gstate.h for the contract and its stated scope. */
+#include "gen_gstate.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "genesis/gen_udec16.h"
+#include "mjolnir/mj_hash.h"
+
+struct gen_gstate {
+	uint8_t *codes[GEN_SPACE_COUNT];   /* ngroups * 128 * 2 bytes */
+	float *scales[GEN_SPACE_COUNT];    /* ngroups */
+	float *residual[GEN_SPACE_COUNT];  /* count floats */
+};
+
+static uint32_t space_groups(int space)
+{
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	return (n + GEN_UDEC16_GROUP - 1) / GEN_UDEC16_GROUP;
+}
+
+gen_gstate *gen_gstate_create(void)
+{
+	uint64_t total = 0;
+	gen_gstate *gs = (gen_gstate *)calloc(1, sizeof(gen_gstate));
+	if(!gs) return NULL;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		const gen_space_desc *info = gen_space_lookup(s);
+		uint32_t ng;
+		if(!info) { gen_gstate_free(gs); return NULL; }
+		total += info->grown_count;
+		ng = space_groups(s);
+		gs->codes[s] = (uint8_t *)calloc((size_t)ng * GEN_UDEC16_GROUP,
+						 2);
+		gs->scales[s] = (float *)calloc(ng, sizeof(float));
+		gs->residual[s] = (float *)calloc(info->grown_count,
+						  sizeof(float));
+		if(!gs->codes[s] || !gs->scales[s] || !gs->residual[s])
+		{
+			gen_gstate_free(gs);
+			return NULL;
+		}
+	}
+	if(total != 15728640u)
+	{
+		gen_gstate_free(gs);
+		return NULL;
+	}
+	return gs;
+}
+
+void gen_gstate_free(gen_gstate *gs)
+{
+	if(!gs) return;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		free(gs->codes[s]);
+		free(gs->scales[s]);
+		free(gs->residual[s]);
+	}
+	free(gs);
+}
+
+void gen_gstate_init_seeded(gen_gstate *gs, uint64_t seed, float bound)
+{
+	GEN_ASSERT(gs != NULL);
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		uint32_t n = gen_space_lookup(s)->grown_count;
+		float *w = (float *)malloc((size_t)n * sizeof(float));
+		gen_rng rng;
+		GEN_ASSERT(w != NULL);
+		gen_rng_seed(&rng, seed + 0x9E3779B97F4A7C15ull * (uint64_t)(s + 1));
+		for(uint32_t i = 0; i < n; i++)
+			w[i] = gen_rng_xavier(&rng, bound);
+		gen_udec16_quant_row(w, (int)n, gs->codes[s], gs->scales[s]);
+		free(w);
+		memset(gs->residual[s], 0, (size_t)n * sizeof(float));
+	}
+}
+
+void gen_gstate_decode_space(const gen_gstate *gs, int space, float *out)
+{
+	GEN_ASSERT(gs != NULL && out != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	gen_udec16_decode_row(gs->codes[space], gs->scales[space],
+			      (int)gen_space_lookup(space)->grown_count, out);
+}
+
+static void hex_digest(const uint8_t dig[MJ_SHA256_LEN], char out[65])
+{
+	static const char hexd[] = "0123456789abcdef";
+	for(int i = 0; i < (int)MJ_SHA256_LEN; i++)
+	{
+		out[2 * i] = hexd[dig[i] >> 4];
+		out[2 * i + 1] = hexd[dig[i] & 15];
+	}
+	out[64] = '\0';
+}
+
+void gen_gstate_space_digest(const gen_gstate *gs, int space, char out[65])
+{
+	GEN_ASSERT(gs != NULL && out != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	mj_sha256_ctx c;
+	uint8_t dig[MJ_SHA256_LEN];
+	uint32_t ng = space_groups(space);
+	mj_sha256_init(&c);
+	mj_sha256_update(&c, gs->scales[space], (size_t)ng * sizeof(float));
+	mj_sha256_update(&c, gs->codes[space],
+			 (size_t)ng * GEN_UDEC16_GROUP * 2);
+	mj_sha256_final(&c, dig);
+	hex_digest(dig, out);
+}
+
+void gen_gstate_digest(const gen_gstate *gs, char out[65])
+{
+	GEN_ASSERT(gs != NULL && out != NULL);
+	mj_sha256_ctx c;
+	uint8_t dig[MJ_SHA256_LEN];
+	char sd[65];
+	mj_sha256_init(&c);
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		gen_gstate_space_digest(gs, s, sd);
+		mj_sha256_update(&c, sd, 64);
+	}
+	mj_sha256_final(&c, dig);
+	hex_digest(dig, out);
+}
+
+uint64_t gen_gstate_saturated(const gen_gstate *gs, int space)
+{
+	GEN_ASSERT(gs != NULL);
+	GEN_ASSERT(space >= 0 && space < GEN_SPACE_COUNT);
+	uint32_t n = gen_space_lookup(space)->grown_count;
+	uint64_t sat = 0;
+	for(uint32_t i = 0; i < n; i++)
+	{
+		uint16_t code = (uint16_t)(gs->codes[space][2 * i] |
+					   (gs->codes[space][2 * i + 1] << 8));
+		if(code == 0 || code == 2 * GEN_UDEC16_HMAX) sat++;
+	}
+	return sat;
+}
+
+uint64_t gen_gstate_codes_bytes(const gen_gstate *gs)
+{
+	GEN_ASSERT(gs != NULL);
+	uint64_t t = 0;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+		t += (uint64_t)space_groups(s) * GEN_UDEC16_GROUP * 2;
+	return t;
+}
+
+uint64_t gen_gstate_scales_bytes(const gen_gstate *gs)
+{
+	GEN_ASSERT(gs != NULL);
+	uint64_t t = 0;
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+		t += (uint64_t)space_groups(s) * sizeof(float);
+	return t;
+}
+
+uint64_t gen_gstate_residual_bytes(const gen_gstate *gs)
+{
+	GEN_ASSERT(gs != NULL);
+	return (uint64_t)15728640u * sizeof(float);
+}
+
+/* ---- GNCK3G save/load ---- */
+static int write_all(FILE *f, const void *p, size_t n)
+{
+	return fwrite(p, 1, n, f) == n ? 0 : -1;
+}
+
+static int read_all(FILE *f, void *p, size_t n)
+{
+	return fread(p, 1, n, f) == n ? 0 : -1;
+}
+
+int gen_gstate_save(const gen_gstate *gs, const char *path)
+{
+	GEN_ASSERT(gs != NULL && path != NULL);
+	char tmp[1024];
+	FILE *f;
+	uint32_t hdr[3];
+	snprintf(tmp, sizeof tmp, "%s.tmp%ld", path, (long)getpid());
+	f = fopen(tmp, "wb");
+	if(!f) return -1;
+	hdr[0] = 0x47334B4Eu; /* "GNCK" little-endian tag bytes */
+	hdr[1] = 3u;          /* format generation */
+	hdr[2] = GEN_SPACE_COUNT;
+	if(write_all(f, "GNCK3G", 6) || write_all(f, hdr + 1, 8))
+	{
+		fclose(f);
+		remove(tmp);
+		return -1;
+	}
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		uint64_t cnt = gen_space_lookup(s)->grown_count;
+		uint64_t ng = space_groups(s);
+		if(write_all(f, &cnt, 8) || write_all(f, &ng, 8) ||
+		    write_all(f, gs->scales[s], (size_t)ng * sizeof(float)) ||
+		    write_all(f, gs->codes[s],
+			      (size_t)ng * GEN_UDEC16_GROUP * 2) ||
+		    write_all(f, gs->residual[s],
+			      (size_t)cnt * sizeof(float)))
+		{
+			fclose(f);
+			remove(tmp);
+			return -1;
+		}
+	}
+	if(fclose(f) != 0)
+	{
+		remove(tmp);
+		return -1;
+	}
+	if(rename(tmp, path) != 0)
+	{
+		remove(tmp);
+		return -1;
+	}
+	return 0;
+}
+
+int gen_gstate_load(gen_gstate *gs, const char *path)
+{
+	GEN_ASSERT(gs != NULL && path != NULL);
+	gen_gstate *tmp = gen_gstate_create();
+	FILE *f;
+	char magic[6];
+	uint32_t ver = 0, nsp = 0;
+	if(!tmp) return -1;
+	f = fopen(path, "rb");
+	if(!f)
+	{
+		gen_gstate_free(tmp);
+		return -1;
+	}
+	if(read_all(f, magic, 6) || memcmp(magic, "GNCK3G", 6) ||
+	    read_all(f, &ver, 4) || read_all(f, &nsp, 4) ||
+	    ver != 3u || nsp != GEN_SPACE_COUNT)
+	{
+		fclose(f);
+		gen_gstate_free(tmp);
+		return -1;
+	}
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		uint64_t cnt = 0, ng = 0;
+		if(read_all(f, &cnt, 8) || read_all(f, &ng, 8) ||
+		    cnt != gen_space_lookup(s)->grown_count ||
+		    ng != space_groups(s) ||
+		    read_all(f, tmp->scales[s],
+			     (size_t)ng * sizeof(float)) ||
+		    read_all(f, tmp->codes[s],
+			     (size_t)ng * GEN_UDEC16_GROUP * 2) ||
+		    read_all(f, tmp->residual[s],
+			     (size_t)cnt * sizeof(float)))
+		{
+			fclose(f);
+			gen_gstate_free(tmp);
+			return -1;
+		}
+	}
+	fclose(f);
+	for(int s = 0; s < GEN_SPACE_COUNT; s++)
+	{
+		uint32_t ng = space_groups(s);
+		uint32_t n = gen_space_lookup(s)->grown_count;
+		memcpy(gs->scales[s], tmp->scales[s],
+		       (size_t)ng * sizeof(float));
+		memcpy(gs->codes[s], tmp->codes[s],
+		       (size_t)ng * GEN_UDEC16_GROUP * 2);
+		memcpy(gs->residual[s], tmp->residual[s],
+		       (size_t)n * sizeof(float));
+	}
+	gen_gstate_free(tmp);
+	return 0;
+}

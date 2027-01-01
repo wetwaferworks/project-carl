@@ -89,4 +89,8 @@ gcc -std=gnu11 $CF $INC -c src/gen_spaces.c -o build/linux/gen_spaces.o
 gcc -std=gnu11 $CF $INC -c tests/test_spaces.c -o build/linux/test_spaces.o
 gcc -o build/linux/test_spaces build/linux/test_spaces.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o -lm
 echo "Built build/linux/test_spaces (six-space floor test)"
+gcc -std=gnu11 $CF $INC -c src/gen_gstate.c -o build/linux/gen_gstate.o
+gcc -std=gnu11 $CF $INC -c tests/test_gstate.c -o build/linux/test_gstate.o
+gcc -o build/linux/test_gstate build/linux/test_gstate.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o -lm
+echo "Built build/linux/test_gstate (grown stored-state proofs)"
 bash gates/run_gates.sh
