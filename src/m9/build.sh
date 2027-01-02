@@ -135,4 +135,21 @@ echo "Built build/linux/test_grown (Latent + JEPA on the UDecimal library)"
 gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tests/test_hemi.c -o build/linux/test_hemi.o
 gcc -o build/linux/test_hemi build/linux/test_hemi.o build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o $GENOBJS build/linux/gen_u16train.o $UDECOBJS -lm
 echo "Built build/linux/test_hemi (hemisphere extension proofs)"
+# First-game seating (2027-01-01, JD's word): the grown Carl
+# plays Doom through the tree's own hs-doom environment. Linux
+# only, like the Item 3 tools: it links the trainer's Doom
+# objects (minus the miniature's main, learner and renderer)
+# with the grown objects instead of the miniature learner.
+SEATOBJS=$(echo "$OBJS" | sed "s|build/linux/main.o||; s|build/linux/learner.o||; s|build/linux/render.o||")
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tools/grown_doom_seat.c -o build/linux/grown_doom_seat.o
+gcc -o build/linux/grown_doom_seat build/linux/grown_doom_seat.o $SEATOBJS build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_u16train.o $UDECOBJS -lm -lpthread
+echo "Built build/linux/grown_doom_seat (grown Carl, first game)"
+# Second-game seating (2027-01-01, JD's word): the doorway
+# experiment. Two arms over the first game's trained grid:
+# exploration plus interleaved learning, the reward verbatim
+# (Arm 1) or WAIT earning exactly zero (Arm 2). Same link
+# shape as the first seat.
+gcc -std=gnu11 $CF $INC -DUDEC_STATIC -I$CLIB -c tools/grown_doom_seat2.c -o build/linux/grown_doom_seat2.o
+gcc -o build/linux/grown_doom_seat2 build/linux/grown_doom_seat2.o $SEATOBJS build/linux/gen_grown.o build/linux/gen_gstate.o build/linux/gen_spaces.o build/linux/gen_u16train.o $UDECOBJS -lm -lpthread
+echo "Built build/linux/grown_doom_seat2 (grown Carl, second game)"
 bash gates/run_gates.sh
